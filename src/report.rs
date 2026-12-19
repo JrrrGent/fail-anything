@@ -8,6 +8,10 @@ fn clean(s: &str) -> String {
         .collect()
 }
 
+fn number(n: Option<i32>) -> String {
+    n.map_or_else(|| "none".into(), |v| v.to_string())
+}
+
 fn label(f: &Fault) -> String {
     let extra = match f.value {
         Some(v) => format!(" ({v})"),
@@ -50,8 +54,8 @@ pub fn render(s: &Session, verbose: bool) -> String {
         out.push_str("Baseline output was truncated.\n");
     }
     if !b.clean() {
-        writeln!(out,"Stopped before experiments. Exit {:?}, timeout {}, adapter ready {}, JSON errors {:?}\n{}",
-            b.exit_code,b.timed_out,b.adapter_ready,b.json_errors,clean(&b.stderr)).unwrap();
+        writeln!(out,"Stopped before experiments. Exit {}, timeout {}, adapter ready {}, JSON errors {:?}\n{}",
+            number(b.exit_code),b.timed_out,b.adapter_ready,b.json_errors,clean(&b.stderr)).unwrap();
         return out;
     }
     if !s.stable {
@@ -92,21 +96,18 @@ pub fn render(s: &Session, verbose: bool) -> String {
                 writeln!(out, "     Uncaught {:?}", run.exceptions).unwrap();
             }
             if verbose {
-                writeln!(out,"     exit {:?}, signal {:?}, stdout changed {}, stderr changed {}, state changed {}",
-                    run.exit_code,run.signal,case.stdout_changed,case.stderr_changed,case.state_changed).unwrap();
+                writeln!(out,"     exit {}, signal {}, stdout changed {}, stderr changed {}, state changed {}",
+                    number(run.exit_code),number(run.signal),case.stdout_changed,case.stderr_changed,case.state_changed).unwrap();
                 for line in clean(&run.stderr).lines().chain(clean(&run.stdout).lines()) {
                     writeln!(out, "     {line}").unwrap();
                 }
             }
         }
     }
-    let count = |v| s.cases.iter().filter(|c| c.verdict == v).count();
     writeln!(
         out,
         "\n{} failed  ·  {} handled  ·  {} inconclusive",
-        count(Verdict::Failed),
-        count(Verdict::Handled),
-        count(Verdict::Inconclusive)
+        s.summary.failed, s.summary.handled, s.summary.inconclusive
     )
     .unwrap();
     if let Some(first) = s.cases.iter().find(|c| c.verdict == Verdict::Failed) {

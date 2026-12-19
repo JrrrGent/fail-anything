@@ -61,12 +61,17 @@ fn discovery_repair_replay_and_strict_verification() {
     )
     .unwrap();
     let fixed = json_run(dir, &["verify"], 0);
+    assert_eq!(
+        fixed["summary"],
+        json!({"handled":1,"inconclusive":0,"failed":0,"exit_code":0})
+    );
     assert_eq!(fixed["baseline_matches"], true);
     assert_eq!(fixed["cases"][0]["verdict"], "handled");
     assert_eq!(fixed["cases"][0]["run"]["delivery"], "injected");
     assert_ne!(suite["source_sha256"], fixed["source_sha256"]);
     fs::write(dir.join("app.py"), "print('original')").unwrap();
     let missed = json_run(dir, &["verify"], 3);
+    assert_eq!(missed["summary"]["exit_code"], 3);
     assert_eq!(missed["cases"][0]["run"]["delivery"], "missed");
     fs::write(
         dir.join("app.py"),
@@ -208,6 +213,46 @@ fn process_conditions_are_not_claimed_as_hook_hits() {
         3,
     );
     assert_eq!(missing["cases"][0]["run"]["delivery"], "missed");
+}
+
+#[test]
+fn launch_uses_an_installed_agent_and_releases_the_suite_lock() {
+    let tmp = app("open('data.txt')");
+    test(tmp.path(), &["--fault", "missing"], 1);
+    let bin = tempdir().unwrap();
+    #[cfg(windows)]
+    fs::write(bin.path().join("codex.cmd"),"@echo off\r\nif not exist .fail-anything\\repair.md exit /b 4\r\n\"%FA_CLI%\" report > agent-output\r\n").unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let stub = bin.path().join("codex");
+        fs::write(&stub,"#!/bin/sh\n[ -f .fail-anything/repair.md ] || exit 4\n\"$FA_CLI\" report > agent-output\n").unwrap();
+        fs::set_permissions(stub, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let out = cli(tmp.path())
+        .env("PATH", bin.path())
+        .env("FA_CLI", env!("CARGO_BIN_EXE_fail-anything"))
+        .args(["fix", "--agent", "codex", "--launch"])
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{out:?}");
+    assert!(
+        fs::read_to_string(tmp.path().join("agent-output"))
+            .unwrap()
+            .contains("FileNotFoundError")
+    );
+}
+
+#[test]
+fn unknown_replay_id_rejects_before_launch() {
+    let tmp = app("open('data.txt')");
+    test(tmp.path(), &["--fault", "missing"], 1);
+    let report = tmp.path().join(".fail-anything/report.json");
+    let mut json: Value = serde_json::from_slice(&fs::read(&report).unwrap()).unwrap();
+    json["options"]["command"][0] = json!("unavailable-command");
+    fs::write(report, json.to_string()).unwrap();
+    let r = json_run(tmp.path(), &["replay", "999"], 2);
+    assert_eq!(r["error"], "no matching saved experiments");
 }
 
 #[test]

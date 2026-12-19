@@ -78,12 +78,22 @@ fn classify(opts: &Options, base: &Run, fault: &Fault, run: &Run) -> (Verdict, &
     (Handled, "completed within declared checks")
 }
 
+#[derive(Serialize, Deserialize, Default)]
+pub struct Summary {
+    pub failed: usize,
+    pub handled: usize,
+    pub inconclusive: usize,
+    pub exit_code: i32,
+}
+
 #[derive(Serialize, Deserialize)]
 pub struct Session {
     pub schema: u32,
     pub version: String,
     pub platform: String,
     pub mode: String,
+    #[serde(default)]
+    pub summary: Summary,
     pub source_sha256: String,
     pub skipped_links: usize,
     pub options: Options,
@@ -98,11 +108,12 @@ pub struct Session {
 
 impl Session {
     pub fn read(store: &Store) -> Result<Self> {
-        let data: Self = store.read("report.json")?;
+        let mut data: Self = store.read("report.json")?;
         ensure!(
             data.schema == 1 && data.mode == "test",
             "incompatible session"
         );
+        data.summarize();
         Ok(data)
     }
 
@@ -113,6 +124,14 @@ impl Session {
         previous: Option<(&Self, Option<usize>)>,
     ) -> Result<Self> {
         opts.validate()?;
+        if let Some((old, id)) = previous {
+            ensure!(
+                old.cases
+                    .iter()
+                    .any(|case| id.is_none_or(|i| case.id == format!("{i:03}"))),
+                "no matching saved experiments"
+            );
+        }
         let source = Snapshot::new(root)?;
         // Compare a no-fault run without operation wrappers to the trace.
         // Also catches nonrepeatable stdout and state in process mode.
@@ -145,7 +164,6 @@ impl Session {
                     jobs.push((case.id.clone(), case.fault.clone()));
                 }
             }
-            ensure!(!jobs.is_empty(), "no matching saved experiments");
             (jobs.iter().map(|(_, f)| f.clone()).collect(), jobs.len())
         } else {
             let mut plan = schedule(&opts, &base.observations);
@@ -182,11 +200,12 @@ impl Session {
                 });
             }
         }
-        Ok(Self {
+        let mut session = Self {
             schema: 1,
             version: env!("CARGO_PKG_VERSION").into(),
             platform: format!("{}-{}", std::env::consts::OS, std::env::consts::ARCH),
             mode: mode.into(),
+            summary: Summary::default(),
             source_sha256: source.digest,
             skipped_links: source.skipped_links,
             options: opts,
@@ -197,29 +216,35 @@ impl Session {
             available,
             plan,
             cases,
-        })
+        };
+        session.summarize();
+        Ok(session)
     }
 
-    pub fn exit(&self) -> i32 {
-        if !self.baseline.clean() {
-            return 2;
+    fn summarize(&mut self) {
+        let mut result = Summary::default();
+        for case in &self.cases {
+            match case.verdict {
+                Verdict::Failed => result.failed += 1,
+                Verdict::Handled => result.handled += 1,
+                Verdict::Inconclusive => result.inconclusive += 1,
+            }
         }
-        if self.mode == "scan" {
-            return 0;
-        }
-        if self.cases.iter().any(|c| c.verdict == Verdict::Failed) {
-            return 1;
-        }
-        if self.cases.is_empty()
+        result.exit_code = if !self.baseline.clean() {
+            2
+        } else if self.mode == "scan" {
+            0
+        } else if result.failed > 0 {
+            1
+        } else if self.cases.is_empty()
             || self.baseline_matches == Some(false)
-            || self
-                .cases
-                .iter()
-                .any(|c| c.verdict == Verdict::Inconclusive)
+            || result.inconclusive > 0
         {
-            return 3;
-        }
-        0
+            3
+        } else {
+            0
+        };
+        self.summary = result;
     }
 
     pub fn save(&self, store: &Store) -> Result<()> {

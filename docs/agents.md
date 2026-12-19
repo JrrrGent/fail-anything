@@ -11,7 +11,7 @@ fail-anything fix --agent claude
 
 Both prepare the same evidence-based prompt in `.fail-anything/repair.md`. This step works offline. To open the installed interactive agent in your actual project, add `--launch`. The chosen agent may use its own account, network and editing permissions. The tool never accepts an agent's exit status as proof that a bug is fixed.
 
-Review the proposed patch, run your project tests and run `fail-anything verify --json`. A successful verification requires matching clean behavior and handled outcomes for every saved experiment. A replacement implementation may remove a trigger. The old case then stays inconclusive. Keep that evidence and create a separate suite targeting the new operation.
+Review the proposed patch, run your project tests and run `fail-anything verify --json`. Check `summary.exit_code` and the per-case evidence. A successful verification requires matching clean behavior and handled outcomes for every saved experiment. A replacement implementation may remove a trigger. The old case then stays inconclusive. Keep that evidence and create a separate suite targeting the new operation.
 
 ## Shared skill
 
