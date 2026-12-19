@@ -19,10 +19,10 @@ python -m pip install --no-index -f https://github.com/JrrrGent/fail-anything/re
 
 ## npm
 
-With Node.js 18 or newer, install the bundled executables and launcher directly from GitHub. There are no install scripts or runtime downloads. This is a way to install the CLI. JavaScript and TypeScript applications currently use process mode.
+With Node.js 18 or newer, download [fail-anything.tgz](https://github.com/JrrrGent/fail-anything/releases/latest/download/fail-anything.tgz) and run the following command from the download directory. This works even when npm blocks remote tarball installs. The package includes both executables and a launcher. JavaScript and TypeScript applications currently use process mode.
 
 ```sh
-npm install -g https://github.com/JrrrGent/fail-anything/releases/latest/download/fail-anything.tgz
+npm install -g ./fail-anything.tgz --offline
 ```
 
 ## Cargo
