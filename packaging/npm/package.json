@@ -1,0 +1,12 @@
+{
+  "name": "@jrrrgent/fail-anything",
+  "description": "Reproduce software failures and verify repairs with the Fail Anything CLI",
+  "license": "Apache-2.0",
+  "repository": "https://github.com/JrrrGent/fail-anything.git",
+  "publishConfig": { "registry": "https://npm.pkg.github.com" },
+  "bin": { "fail-anything": "cli.cjs" },
+  "os": ["win32", "linux"],
+  "cpu": ["x64"],
+  "engines": { "node": ">=18" },
+  "files": ["cli.cjs", "bin/", "NOTICE", "THIRD_PARTY_LICENSES.txt", "examples/", "skills/", "docs/"]
+}

@@ -6,4 +6,4 @@ The initial checkout contained Git metadata only. There was no code, test suite,
 2. Discover actual operations. Schedule one intervention per run. Distinguish observed delivery, imposed conditions and missed triggers. Make differences and uncertain outcomes visible.
 3. Save a versioned plan, replay exact targets, and verify against the original baseline and declared invariants. Test failures, recoveries and the harness itself.
 4. Expose the same evidence to agents, document limitations, measure real workloads and package Windows and Linux builds.
-5. Next investigations include stronger OS containment, additional runtime adapters, repeated runs for probabilistic failures and richer application-specific state checks. No claim of exhaustive coverage.
+5. Next up is a shared Node.js adapter for JavaScript and TypeScript. The npm package currently delivers the Rust CLI. Later investigations include stronger OS containment, repeated runs for probabilistic failures and richer application-specific state checks.

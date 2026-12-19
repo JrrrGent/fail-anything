@@ -29,42 +29,71 @@ jobs:
       - run: cargo +stable fmt --check
       - run: cargo +stable clippy --locked --all-targets -- -D warnings
       - run: cargo +stable test --locked -- --test-threads=3
-      - if: startsWith(github.ref, 'refs/tags/v') && matrix.python == '3.14'
-        run: cargo +stable build --release --locked
-      - if: startsWith(github.ref, 'refs/tags/v') && matrix.python == '3.14'
+      - name: Build and test archive and wheel
+        if: matrix.python == '3.14'
         shell: bash
         run: |
           set -eu
-          mkdir package
-          cp -r README.md LICENSE skills examples docs package/
-          if [ "$RUNNER_OS" = Windows ]; then
-            cp target/release/fail-anything.exe package/
-            (cd package && 7z a -tzip ../fail-anything-windows-x86_64.zip .)
-          else
-            cp target/release/fail-anything package/
-            tar -C package -czf fail-anything-linux-x86_64.tar.gz .
-          fi
-      - if: startsWith(github.ref, 'refs/tags/v') && matrix.python == '3.14'
+          python -m pip install --only-binary=:all: maturin==1.10.2
+          python packaging/notices.py
+          python packaging/build.py
+          python -m pip install --no-index dist/*.whl
+          fail-anything --version
+          fail-anything scan --cwd examples/ledger -- python ledger.py
+      - if: matrix.python == '3.14'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: fail-anything-${{ runner.os }}
-          path: fail-anything-*
+          path: dist/*
           if-no-files-found: error
+
+  bundle:
+    needs: test
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          pattern: fail-anything-*
+          merge-multiple: true
+          path: dist
+      - name: Build and test npm package offline
+        run: |
+          python3 packaging/npm/build.py
+          npm install --prefix "$RUNNER_TEMP/smoke" --offline --ignore-scripts ./dist/fail-anything.tgz
+          "$RUNNER_TEMP/smoke/node_modules/.bin/fail-anything" --version
+          "$RUNNER_TEMP/smoke/node_modules/.bin/fail-anything" scan --cwd examples/ledger -- python3 ledger.py
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: fail-anything-npm
+          path: dist/fail-anything.tgz
+          if-no-files-found: error
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: test
+    needs: bundle
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+      packages: write
     steps:
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           pattern: fail-anything-*
           merge-multiple: true
-      - name: Publish binaries and checksums
+      - name: Publish binaries, packages and checksums
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          sha256sum fail-anything-windows-x86_64.zip fail-anything-linux-x86_64.tar.gz > SHA256SUMS
-          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Fail Anything $GITHUB_REF_NAME" --generate-notes --notes "Windows and Linux x86-64 builds with examples and an agent skill. Use trusted commands and disposable data. Read the README for adapter coverage and isolation limits." fail-anything-*.zip fail-anything-*.tar.gz SHA256SUMS
+          files=(fail-anything-windows-x86_64.zip fail-anything-linux-x86_64.tar.gz fail_anything-*.whl fail-anything.tgz)
+          sha256sum "${files[@]}" > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Fail Anything $GITHUB_REF_NAME" --generate-notes --notes "Windows and Linux x86-64 builds, Python wheels and npm bundle. See the [installation guide](https://github.com/$GH_REPO/blob/$GITHUB_REF_NAME/docs/install.md). Use trusted commands and disposable data." "${files[@]}" SHA256SUMS
+      - name: Publish the same npm bundle to GitHub Packages
+        env:
+          NODE_AUTH_TOKEN: ${{ github.token }}
+        run: |
+          echo '//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}' > "$RUNNER_TEMP/registry.npmrc"
+          npm publish ./fail-anything.tgz --ignore-scripts --registry=https://npm.pkg.github.com --userconfig="$RUNNER_TEMP/registry.npmrc"

@@ -1,12 +1,15 @@
 [package]
 name = "fail-anything"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2024"
 rust-version = "1.89"
 description = "Run a command under observed faults and replay the evidence"
-license = "MIT"
+license = "Apache-2.0"
+readme = "README.md"
+keywords = ["fault-injection", "resilience", "testing", "chaos", "cli"]
+categories = ["command-line-utilities", "development-tools::testing"]
 repository = "https://github.com/JrrrGent/fail-anything"
-include = ["src/**", "adapters/*.py", "skills/**", "examples/*/*.py", "examples/*/*.json", "README.md", "LICENSE", "Cargo.lock", "docs/**", "tests/**"]
+include = ["src/**", "adapters/*.py", "skills/**", "examples/*/*.py", "examples/*/*.json", "README.md", "LICENSE", "NOTICE", "Cargo.lock", "docs/**", "tests/**"]
 
 [dependencies]
 anyhow = "1"
