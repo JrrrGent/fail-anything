@@ -1,0 +1,7 @@
+/target/
+.fail-anything/
+__pycache__/
+*.pyc
+.venv/
+.env
+/dist/

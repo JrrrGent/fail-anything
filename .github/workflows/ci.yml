@@ -1,0 +1,70 @@
+name: Test and release
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.os }} / Python ${{ matrix.python }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest]
+        python: ['3.11', '3.14']
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: ${{ matrix.python }}
+      - run: rustup toolchain install stable --profile minimal --component rustfmt,clippy
+      - run: cargo +stable fmt --check
+      - run: cargo +stable clippy --locked --all-targets -- -D warnings
+      - run: cargo +stable test --locked -- --test-threads=3
+      - if: startsWith(github.ref, 'refs/tags/v') && matrix.python == '3.14'
+        run: cargo +stable build --release --locked
+      - if: startsWith(github.ref, 'refs/tags/v') && matrix.python == '3.14'
+        shell: bash
+        run: |
+          set -eu
+          mkdir package
+          cp -r README.md LICENSE skills examples docs package/
+          if [ "$RUNNER_OS" = Windows ]; then
+            cp target/release/fail-anything.exe package/
+            (cd package && 7z a -tzip ../fail-anything-windows-x86_64.zip .)
+          else
+            cp target/release/fail-anything package/
+            tar -C package -czf fail-anything-linux-x86_64.tar.gz .
+          fi
+      - if: startsWith(github.ref, 'refs/tags/v') && matrix.python == '3.14'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: fail-anything-${{ runner.os }}
+          path: fail-anything-*
+          if-no-files-found: error
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: test
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          pattern: fail-anything-*
+          merge-multiple: true
+      - name: Publish binaries and checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          sha256sum fail-anything-windows-x86_64.zip fail-anything-linux-x86_64.tar.gz > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Fail Anything $GITHUB_REF_NAME" --notes "Windows and Linux x86-64 builds with examples and an agent skill. Use trusted commands and disposable data. Read the README for adapter coverage and isolation limits." fail-anything-*.zip fail-anything-*.tar.gz SHA256SUMS
