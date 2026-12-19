@@ -327,6 +327,19 @@ fn loopback_service_and_connection_faults() {
     }
     assert_eq!(cases[3]["fault"]["kind"], "http-503");
     assert_eq!(cases[3]["run"]["exceptions"][0], "RuntimeError");
+    // Repair only the disposable copy. The same 503 must still be delivered.
+    let patched = include_str!("../examples/client/client.py")
+        .replace("\r\n", "\n")
+        .replace(
+            r#"raise RuntimeError(f"unhandled inventory status {response.status}")
+        stock = int(response.read())"#,
+            "stock = 42\n        else:\n            stock = int(response.read())",
+        );
+    fs::write(tmp.path().join("app.py"), patched).unwrap();
+    let repaired = json_run(tmp.path(), &["verify"], 0);
+    assert_eq!(repaired["baseline_matches"], true);
+    assert_eq!(repaired["summary"]["handled"], 4);
+    assert_eq!(repaired["cases"][3]["run"]["delivery"], "injected");
 }
 
 #[test]

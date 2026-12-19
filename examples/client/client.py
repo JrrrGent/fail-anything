@@ -15,7 +15,10 @@ class Inventory(BaseHTTPRequestHandler):
 
 
 with HTTPServer(("127.0.0.1", 0), Inventory) as server:
-    Thread(target=server.handle_request, daemon=True).start()
+    # A reset can happen before the server sees any request. Always stop its
+    # polling loop before closing the socket, including on this early path.
+    worker = Thread(target=server.serve_forever, kwargs={"poll_interval": 0.02})
+    worker.start()
     client = http.client.HTTPConnection(*server.server_address, timeout=1)
     try:
         client.request("GET", "/stock")
@@ -27,4 +30,6 @@ with HTTPServer(("127.0.0.1", 0), Inventory) as server:
         stock = 42  # cached value
     finally:
         client.close()
+        server.shutdown()
+        worker.join()
     print("stock", stock)

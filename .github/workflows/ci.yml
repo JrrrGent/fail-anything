@@ -67,4 +67,4 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           sha256sum fail-anything-windows-x86_64.zip fail-anything-linux-x86_64.tar.gz > SHA256SUMS
-          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Fail Anything $GITHUB_REF_NAME" --notes "Windows and Linux x86-64 builds with examples and an agent skill. Use trusted commands and disposable data. Read the README for adapter coverage and isolation limits." fail-anything-*.zip fail-anything-*.tar.gz SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Fail Anything $GITHUB_REF_NAME" --generate-notes --notes "Windows and Linux x86-64 builds with examples and an agent skill. Use trusted commands and disposable data. Read the README for adapter coverage and isolation limits." fail-anything-*.zip fail-anything-*.tar.gz SHA256SUMS

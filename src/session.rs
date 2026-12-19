@@ -110,7 +110,7 @@ impl Session {
     pub fn read(store: &Store) -> Result<Self> {
         let mut data: Self = store.read("report.json")?;
         ensure!(
-            data.schema == 1 && data.mode == "test",
+            data.schema == 1 && data.mode == "test" && !data.options.command.is_empty(),
             "incompatible session"
         );
         data.summarize();
