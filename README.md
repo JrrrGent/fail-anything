@@ -59,11 +59,24 @@ After a repair, run `fail-anything verify` to repeat the saved experiments. A mi
 
 > Use trusted commands and disposable data. Project copies run with your permissions and can still reach external files and services.
 
+## Connect a coding agent with MCP
+
+After running `fail-anything test`, register the server from that project’s root. Choose the command for your client in PowerShell or Bash.
+
+```sh
+# Codex (user-wide, points to this project)
+codex mcp add fail-anything -- fail-anything mcp --cwd "$PWD"
+
+# Claude Code (local to this project)
+claude mcp add --transport stdio fail-anything -- fail-anything mcp --cwd "$PWD"
+```
+
+Ask your agent to read the report and explain the first failure. The server is read-only by default. See the [agent guide](docs/agents.md#mcp-over-stdio) to enable replay and verification for trusted projects or run `fail-anything mcp --config` for JSON settings.
+
 ## What it tests
 
 - **Python** automatically discovers supported file, network, environment and subprocess calls. Try the [HTTP client](examples/client) to see how it handles a reset, timeout and HTTP 503.
 - **Other executables** can run with a copied input removed, a missing environment variable or a memory limit. Choose the condition explicitly, for example `fail-anything test --without config.json -- ./worker`.
-- **Coding agents** can read the evidence through MCP, repair the application and rerun the same checks. Use `--json` for machine-readable reports.
 
 ## Documentation
 
