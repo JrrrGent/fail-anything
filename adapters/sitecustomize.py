@@ -96,18 +96,62 @@ def install():
         if not inside(os.path.realpath(os.fsdecode(path)), sandbox):
             raise PermissionError("Fail Anything blocked a write outside the temporary directory")
 
-    def watch_write(stream, target):
-        original = stream.write
+    class WatchedWriter:
+        # Never put a bound method back on the stream. That forms a cycle
+        # and a temporary open(...).write(...) can stay buffered until GC.
+        __slots__ = ("_stream", "_target", "__weakref__")
 
-        @functools.wraps(original)
-        def write(data):
-            if not data:
+        def __init__(self, stream, target):
+            object.__setattr__(self, "_stream", stream)
+            object.__setattr__(self, "_target", target)
+
+        @property
+        def __class__(self):
+            return self._stream.__class__
+
+        def __getattr__(self, name):
+            return getattr(self._stream, name)
+
+        def __setattr__(self, name, value):
+            setattr(self._stream, name, value)
+
+        def __delattr__(self, name):
+            delattr(self._stream, name)
+
+        def __enter__(self):
+            self._stream.__enter__()
+            return self
+
+        def __exit__(self, *exc):
+            return self._stream.__exit__(*exc)
+
+        def __iter__(self):
+            iter(self._stream)
+            return self
+
+        def __next__(self):
+            return next(self._stream)
+
+        def __repr__(self):
+            return repr(self._stream)
+
+        def write(self, data, /):
+            stream = self._stream
+            target = self._target
+            original = stream.write
+            if stream.closed or not isinstance(data, (str, bytes, bytearray, memoryview)) or not data:
+                return original(data)
+            if isinstance(stream, io.TextIOBase) != isinstance(data, str):
                 return original(data)
             kind = hit("write", target)
             if kind == "disk-full":
                 fired()
                 raise OSError(errno.ENOSPC, "injected disk full", target)
             if kind in ("partial-write", "interrupt-write"):
+                if isinstance(data, memoryview):
+                    if not data.c_contiguous:
+                        return original(data)
+                    data = data.cast("B")
                 if len(data) < 2:
                     return original(data)
                 size = len(data) // 2
@@ -121,11 +165,6 @@ def install():
             if kind == "delay":
                 delay()
             return original(data)
-
-        try:
-            stream.write = write
-        except (AttributeError, TypeError):
-            pass
 
     def wrap_open(original):
         @functools.wraps(original)
@@ -144,9 +183,7 @@ def install():
             if kind == "delay":
                 delay()
             stream = original(file, mode, *args, **kwargs)
-            if writing:
-                watch_write(stream, target)
-            return stream
+            return WatchedWriter(stream, target) if writing else stream
         return traced
 
     replace = os.replace
@@ -223,8 +260,9 @@ def install():
     sys.addaudithook(audit)
     sys.excepthook = exception
     threading.excepthook = thread_exception
+    runtime = f"{sys.implementation.name} {sys.version}"
     if fault.get("control"):
-        emit(event="ready")
+        emit(event="ready", detail=runtime)
         return
     builtins.open = wrap_open(builtins.open)
     io.open = wrap_open(io.open)
@@ -233,7 +271,7 @@ def install():
     http.client.HTTPConnection.getresponse = get_response
     subprocess.Popen.__init__ = start_child
     type(os.environ).__getitem__ = lookup
-    emit(event="ready")
+    emit(event="ready", detail=runtime)
 
 
 if "FAIL_ANYTHING_JOURNAL" in os.environ:

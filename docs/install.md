@@ -11,7 +11,7 @@ Download the [latest release](https://github.com/JrrrGent/fail-anything/releases
 
 ## pip
 
-Use a virtual environment with Python 3.11–3.14. pip selects the matching Windows or Linux wheel from [PyPI](https://pypi.org/project/fail-anything/). To install offline, download the matching wheel and pass its local path to `python -m pip install`.
+Use a virtual environment with Python 3.11–3.15. pip selects the matching Windows or Linux wheel from [PyPI](https://pypi.org/project/fail-anything/). To install offline, download the matching wheel and pass its local path to `python -m pip install`.
 
 ```sh
 python -m pip install fail-anything

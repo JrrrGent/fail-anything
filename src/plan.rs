@@ -2,7 +2,8 @@ use crate::workspace::relative;
 use anyhow::{Result, ensure};
 use clap::{Args, ValueEnum};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeSet;
+use sha2::{Digest, Sha256};
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 #[derive(Clone, Debug, Serialize, Deserialize, ValueEnum, PartialEq, Eq)]
@@ -42,9 +43,21 @@ pub struct Options {
     /// Add a run with a per-process memory ceiling in MiB
     #[arg(long)]
     pub memory_mb: Option<u64>,
-    /// Require this file to exist and contain valid JSON after every run
+    /// Require this JSON value to equal the clean baseline after every run
     #[arg(long, value_name = "PATH")]
     pub check_json: Vec<String>,
+    /// Validate a JSON output against a local JSON Schema (repeatable)
+    #[arg(long, value_name = "OUTPUT=SCHEMA")]
+    #[serde(default)]
+    pub schema: Vec<String>,
+    /// Run a trusted Python assertion script against each disposable result
+    #[arg(long = "assert", value_name = "CHECK.py")]
+    #[serde(default)]
+    pub assertion: Option<String>,
+    /// Reproducibly shuffle candidates within scheduling priorities
+    #[arg(long)]
+    #[serde(default)]
+    pub seed: Option<u64>,
     /// Treat a deliberate error exit as a handled response (repeatable)
     #[arg(long, value_name = "CODE")]
     pub accept_exit: Vec<i32>,
@@ -79,6 +92,16 @@ impl Options {
             "accepted exits must be 1..255"
         );
         for name in self.without.iter().chain(&self.check_json) {
+            relative(name)?;
+        }
+        for mapping in &self.schema {
+            let (output, schema) = mapping
+                .split_once('=')
+                .ok_or_else(|| anyhow::anyhow!("expected --schema OUTPUT=SCHEMA"))?;
+            relative(output)?;
+            relative(schema)?;
+        }
+        if let Some(name) = &self.assertion {
             relative(name)?;
         }
         for k in &self.env {
@@ -222,5 +245,56 @@ pub fn schedule(opts: &Options, observed: &[Site]) -> Vec<Fault> {
             add(kind, site.clone(), (kind == Delay).then_some(opts.delay_ms));
         }
     }
+    // Keep existing IDs for complete, unseeded suites. Under a budget,
+    // rotate operation families and targets before repeating a fault site.
+    if plan.len() > opts.max || opts.seed.is_some() {
+        prioritize(&mut plan, opts.seed);
+    }
     plan
+}
+
+fn prioritize(plan: &mut [Fault], seed: Option<u64>) {
+    use Kind::*;
+    if let Some(seed) = seed {
+        plan.sort_by_cached_key(|f| {
+            let mut hash = Sha256::new();
+            hash.update(seed.to_le_bytes());
+            hash.update(f.site.target.as_bytes());
+            hash.update([0]);
+            hash.update(f.kind.label());
+            hash.finalize()
+        });
+    }
+    // Prefer a partial write over a delay on that same write. A seed
+    // permutes equal-priority choices without changing those priorities.
+    plan.sort_by_key(|f| match f.kind {
+        Delay => 2,
+        DiskFull | InterruptWrite => 1,
+        _ => 0,
+    });
+    let mut per_site = BTreeMap::new();
+    let mut per_family = BTreeMap::new();
+    let mut ranked = Vec::with_capacity(plan.len());
+    for fault in plan.iter() {
+        let family = match fault.site.op.as_str() {
+            "process" => 0,
+            "write" => 1,
+            "replace" => 2,
+            "response" => 3,
+            "connect" => 4,
+            "spawn" => 5,
+            "env" => 6,
+            "read" => 7,
+            _ => 8,
+        };
+        let variant = per_site.entry(&fault.site).or_insert(0usize);
+        let target = per_family.entry((family, *variant)).or_insert(0usize);
+        ranked.push(((*variant, *target, family), fault.clone()));
+        *variant += 1;
+        *target += 1;
+    }
+    ranked.sort_by_key(|(key, _)| *key);
+    for (slot, (_, fault)) in plan.iter_mut().zip(ranked) {
+        *slot = fault;
+    }
 }

@@ -1,11 +1,12 @@
 use crate::{
+    checks::{Assertion, Checks},
     execution::{Delivery, Phase, Run, execute},
     plan::{Fault, Kind, Options, schedule},
     workspace::{Snapshot, Store},
 };
 use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
-use std::path::Path;
+use std::{collections::BTreeMap, path::Path};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -36,7 +37,10 @@ fn classify(opts: &Options, base: &Run, fault: &Fault, run: &Run) -> (Verdict, &
         return (Inconclusive, "delay began but did not complete before exit");
     }
     if !run.json_errors.is_empty() {
-        return (Failed, "required JSON is missing or invalid");
+        return (Failed, "JSON state check failed");
+    }
+    if run.assertion == Some(Assertion::Failed) {
+        return (Failed, "state assertion failed");
     }
     if run.timed_out {
         if fault.kind == Kind::Delay && opts.delay_ms + base.duration_ms >= opts.timeout_ms {
@@ -44,21 +48,31 @@ fn classify(opts: &Options, base: &Run, fault: &Fault, run: &Run) -> (Verdict, &
         }
         return (Failed, "execution exceeded deadline");
     }
-    if fault.kind == Kind::InterruptWrite && run.exit_code == Some(86) {
-        return if opts.check_json.is_empty() {
-            (
-                Inconclusive,
-                "deliberate stop; add --check-json to assess state",
-            )
-        } else {
-            (Handled, "required JSON survived interruption")
-        };
-    }
     if !run.exceptions.is_empty() {
         return (Failed, "uncaught exception");
     }
     if run.crash() {
         return (Failed, "process crashed");
+    }
+    if matches!(run.assertion, Some(Assertion::Error | Assertion::Timeout)) {
+        return (Inconclusive, "state checker errored or timed out");
+    }
+    if fault.kind == Kind::InterruptWrite && run.exit_code == Some(86) {
+        let target = Path::new(&fault.site.target);
+        return if run.assertion == Some(Assertion::Passed)
+            || run.json_value_sha256.keys().any(|name| {
+                Path::new(name)
+                    .components()
+                    .filter(|c| *c != std::path::Component::CurDir)
+                    .eq(target.components())
+            }) {
+            (Handled, "interrupted state passed declared checks")
+        } else {
+            (
+                Inconclusive,
+                "interrupted write needs a check on the affected state",
+            )
+        };
     }
     if run.exit_code.is_some_and(|n| opts.accept_exit.contains(&n)) {
         return (Handled, "declared error exit");
@@ -71,9 +85,6 @@ fn classify(opts: &Options, base: &Run, fault: &Fault, run: &Run) -> (Verdict, &
     }
     if run.stdout != base.stdout && !opts.allow_output_change {
         return (Inconclusive, "stdout changed");
-    }
-    if run.json_sha256 != base.json_sha256 {
-        return (Inconclusive, "valid JSON differs from baseline");
     }
     (Handled, "completed within declared checks")
 }
@@ -95,6 +106,10 @@ pub struct Session {
     #[serde(default)]
     pub summary: Summary,
     pub source_sha256: String,
+    #[serde(default)]
+    pub checks_sha256: BTreeMap<String, String>,
+    #[serde(default)]
+    pub dependencies_sha256: BTreeMap<String, String>,
     pub skipped_links: usize,
     pub options: Options,
     pub baseline: Run,
@@ -110,9 +125,18 @@ impl Session {
     pub fn read(store: &Store) -> Result<Self> {
         let mut data: Self = store.read("report.json")?;
         ensure!(
-            data.schema == 1 && data.mode == "test" && !data.options.command.is_empty(),
+            matches!(data.schema, 1 | 2) && data.mode == "test" && !data.options.command.is_empty(),
             "incompatible session"
         );
+        if data.schema == 1 {
+            for case in &mut data.cases {
+                if case.verdict == Verdict::Handled && case.state_changed {
+                    case.verdict = Verdict::Inconclusive;
+                    case.reason =
+                        "legacy report lacks JSON value evidence, replay to reassess".into();
+                }
+            }
+        }
         data.summarize();
         Ok(data)
     }
@@ -133,18 +157,39 @@ impl Session {
             );
         }
         let source = Snapshot::new(root)?;
+        let checks = Checks::load(&source, &opts)?;
+        if let Some((old, _)) = previous {
+            ensure!(
+                old.checks_sha256 == checks.hashes,
+                "schema or assertion changed since test, start a new suite"
+            );
+        }
+        let dependencies_sha256 = source.dependencies()?;
+        let platform = format!("{}-{}", std::env::consts::OS, std::env::consts::ARCH);
         // Compare a no-fault run without operation wrappers to the trace.
         // Also catches nonrepeatable stdout and state in process mode.
-        let control = execute(&source, &opts, Phase::Control)?;
+        let control = execute(&source, &opts, &checks, Phase::Control)?;
         let (control, base) = if control.clean() {
-            (Some(control), execute(&source, &opts, Phase::Trace)?)
+            (
+                Some(control),
+                execute(&source, &opts, &checks, Phase::Trace)?,
+            )
         } else {
             (None, control)
+        };
+        let same_state = |run: &Run| {
+            opts.check_json
+                .iter()
+                .all(|name| run.json_value_sha256.get(name) == base.json_value_sha256.get(name))
+        };
+        let same_runtime = |run: &Run| {
+            run.runtime == base.runtime && run.environment_sha256 == base.environment_sha256
         };
         let stable = control.as_ref().is_some_and(|run| {
             base.clean()
                 && run.stdout == base.stdout
-                && run.json_sha256 == base.json_sha256
+                && same_state(run)
+                && same_runtime(run)
                 && !run.truncated
                 && !base.truncated
                 && !run.non_utf8
@@ -157,7 +202,10 @@ impl Session {
                 stable
                     && old.stable
                     && old.baseline.stdout == base.stdout
-                    && old.baseline.json_sha256 == base.json_sha256,
+                    && same_state(&old.baseline)
+                    && same_runtime(&old.baseline)
+                    && old.platform == platform
+                    && old.dependencies_sha256 == dependencies_sha256,
             );
             for case in &old.cases {
                 if id.is_none_or(|i| case.id == format!("{i:03}")) {
@@ -181,10 +229,23 @@ impl Session {
         let mut cases = vec![];
         if base.clean() {
             for (id, fault) in jobs {
-                let run = execute(&source, &opts, Phase::Experiment(&fault))
+                let mut run = execute(&source, &opts, &checks, Phase::Experiment(&fault))
                     .with_context(|| format!("experiment {id}"))?;
-                let (verdict, reason) = if stable {
-                    classify(&opts, &base, &fault, &run)
+                for name in &opts.check_json {
+                    if run.json_value_sha256.get(name) != base.json_value_sha256.get(name) {
+                        run.json_errors
+                            .entry(name.clone())
+                            .or_insert_with(|| "JSON value differs from clean baseline".into());
+                    }
+                }
+                let (verdict, reason) = if stable && same_runtime(&run) {
+                    match classify(&opts, &base, &fault, &run) {
+                        (Verdict::Handled, _) if matches == Some(false) => (
+                            Verdict::Inconclusive,
+                            "saved baseline or environment differs",
+                        ),
+                        result => result,
+                    }
                 } else {
                     (Verdict::Inconclusive, "baseline is unstable or incomplete")
                 };
@@ -195,18 +256,20 @@ impl Session {
                     reason: reason.into(),
                     stdout_changed: run.stdout != base.stdout,
                     stderr_changed: run.stderr != base.stderr,
-                    state_changed: run.json_sha256 != base.json_sha256,
+                    state_changed: run.json_value_sha256 != base.json_value_sha256,
                     run,
                 });
             }
         }
         let mut session = Self {
-            schema: 1,
+            schema: 2,
             version: env!("CARGO_PKG_VERSION").into(),
-            platform: format!("{}-{}", std::env::consts::OS, std::env::consts::ARCH),
+            platform,
             mode: mode.into(),
             summary: Summary::default(),
             source_sha256: source.digest,
+            checks_sha256: checks.hashes,
+            dependencies_sha256,
             skipped_links: source.skipped_links,
             options: opts,
             baseline: base,

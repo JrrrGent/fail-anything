@@ -74,6 +74,34 @@ pub struct Snapshot {
 }
 
 impl Snapshot {
+    pub fn file(&self, name: &str) -> Result<PathBuf> {
+        file_inside(self.dir.path(), name)
+    }
+
+    pub fn dependencies(&self) -> Result<std::collections::BTreeMap<String, String>> {
+        let mut hashes = std::collections::BTreeMap::new();
+        for name in [
+            "requirements.txt",
+            "pyproject.toml",
+            "poetry.lock",
+            "uv.lock",
+            "Pipfile.lock",
+            "pdm.lock",
+            "Cargo.lock",
+            "package-lock.json",
+            "pnpm-lock.yaml",
+            "yarn.lock",
+        ] {
+            let path = self.dir.path().join(name);
+            if path.is_file() {
+                let mut hash = Sha256::new();
+                io::copy(&mut File::open(path)?, &mut hash)?;
+                hashes.insert(name.into(), format!("{:x}", hash.finalize()));
+            }
+        }
+        Ok(hashes)
+    }
+
     pub fn new(root: &Path) -> Result<Self> {
         let dir = tempfile::tempdir()?;
         ensure!(

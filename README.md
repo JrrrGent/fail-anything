@@ -35,7 +35,7 @@ For the CLI and demo files together, extract the [Windows ZIP](https://github.co
 
 ## Quick start
 
-From the repository or extracted archive, run the demo with Python 3.11–3.14.
+From the repository or extracted archive, run the demo with Python 3.11–3.15.
 
 ```sh
 cd examples/ledger
@@ -52,6 +52,8 @@ fail-anything scan -- python app.py
 fail-anything test -- python app.py
 fail-anything report
 ```
+
+Use `--check-json FILE` for outputs that must match the clean run. It catches a partial write of `1234` even when the remaining `12` is valid JSON. For other recovery rules, use [JSON Schema or Python assertions](docs/cli.md#state-checks).
 
 After a repair, run `fail-anything verify` to repeat the saved experiments. A missed trigger or a changed baseline keeps verification from passing.
 

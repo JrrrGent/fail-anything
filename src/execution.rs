@@ -1,3 +1,4 @@
+use crate::checks::{Assertion, Checks};
 use crate::plan::{Fault, Kind, Options, Site};
 use crate::process;
 use crate::workspace::{self, Snapshot, file_inside};
@@ -32,6 +33,14 @@ pub struct Run {
     pub exceptions: Vec<String>,
     pub json_errors: BTreeMap<String, String>,
     pub json_sha256: BTreeMap<String, String>,
+    #[serde(default)]
+    pub json_value_sha256: BTreeMap<String, String>,
+    #[serde(default)]
+    pub assertion: Option<Assertion>,
+    #[serde(default)]
+    pub runtime: Option<String>,
+    #[serde(default)]
+    pub environment_sha256: String,
     pub adapter_ready: bool,
     pub delivery: Delivery,
     pub trace_overflow: bool,
@@ -45,6 +54,7 @@ impl Run {
             && !self.timed_out
             && self.exceptions.is_empty()
             && self.json_errors.is_empty()
+            && matches!(self.assertion, None | Some(Assertion::Passed))
             && self.adapter_ready
     }
     pub fn crash(&self) -> bool {
@@ -81,7 +91,10 @@ fn read_trace(journal: &Path, fault: Option<&Fault>, run: &mut Run) -> Result<()
         }
         let item: Event = serde_json::from_slice(line).context("incomplete adapter journal")?;
         match item.event.as_str() {
-            "ready" => run.adapter_ready = true,
+            "ready" => {
+                run.adapter_ready = true;
+                run.runtime = item.detail;
+            }
             "observed" if fault.is_none() => run
                 .observations
                 .push(item.site.context("missing operation")?),
@@ -101,10 +114,15 @@ fn read_trace(journal: &Path, fault: Option<&Fault>, run: &mut Run) -> Result<()
     Ok(())
 }
 
-fn prepare_command(opts: &Options, work: &Path, home: &Path) -> Result<Command> {
-    let exe = Path::new(&opts.command[0]);
+pub fn prepare_command(
+    args: &[String],
+    env: &[String],
+    work: &Path,
+    home: &Path,
+) -> Result<Command> {
+    let exe = Path::new(&args[0]);
     let program = if !exe.is_absolute() && exe.components().count() > 1 {
-        file_inside(work, &opts.command[0])?
+        file_inside(work, &args[0])?
     } else {
         exe.to_owned()
     };
@@ -112,13 +130,13 @@ fn prepare_command(opts: &Options, work: &Path, home: &Path) -> Result<Command> 
     // Launchers in an explicitly selected virtual environment keep priority.
     #[cfg(windows)]
     let program = if exe.components().count() == 1
-        && (opts.command[0].to_ascii_lowercase().starts_with("python")
-            || opts.command[0].eq_ignore_ascii_case("py"))
+        && (args[0].to_ascii_lowercase().starts_with("python")
+            || args[0].eq_ignore_ascii_case("py"))
     {
-        let name = if opts.command[0].to_lowercase().ends_with(".exe") {
-            opts.command[0].clone()
+        let name = if args[0].to_lowercase().ends_with(".exe") {
+            args[0].clone()
         } else {
-            format!("{}.exe", opts.command[0])
+            format!("{}.exe", args[0])
         };
         std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default())
             .filter(|p| p.is_absolute() && !p.ends_with("WindowsApps"))
@@ -129,7 +147,7 @@ fn prepare_command(opts: &Options, work: &Path, home: &Path) -> Result<Command> 
         program
     };
     let mut cmd = Command::new(program);
-    cmd.args(&opts.command[1..]).current_dir(work).env_clear();
+    cmd.args(&args[1..]).current_dir(work).env_clear();
     for key in [
         "PATH",
         "SystemRoot",
@@ -145,7 +163,7 @@ fn prepare_command(opts: &Options, work: &Path, home: &Path) -> Result<Command> 
             cmd.env(key, value);
         }
     }
-    for key in &opts.env {
+    for key in env {
         cmd.env(
             key,
             std::env::var_os(key).context("missing environment variable")?,
@@ -179,7 +197,12 @@ pub enum Phase<'a> {
     Experiment(&'a Fault),
 }
 
-pub fn execute(snapshot: &Snapshot, opts: &Options, phase: Phase<'_>) -> Result<Run> {
+pub fn execute(
+    snapshot: &Snapshot,
+    opts: &Options,
+    checks: &Checks,
+    phase: Phase<'_>,
+) -> Result<Run> {
     let fault = match phase {
         Phase::Experiment(f) => Some(f),
         _ => None,
@@ -189,7 +212,21 @@ pub fn execute(snapshot: &Snapshot, opts: &Options, phase: Phase<'_>) -> Result<
     let home = dir.path().join("home");
     fs::create_dir(&home)?;
     snapshot.populate(&work)?;
-    let mut cmd = prepare_command(opts, &work, &home)?;
+    let mut cmd = prepare_command(&opts.command, &opts.env, &work, &home)?;
+    // Fingerprint the effective inherited environment before applying faults.
+    // Temporary paths vary on every run and must not enter this digest.
+    let mut hash = Sha256::new();
+    for (name, value) in cmd.get_envs() {
+        if let Some(value) = value
+            && value != work
+            && value != home
+        {
+            hash.update(name.as_encoded_bytes());
+            hash.update([0]);
+            hash.update(value.as_encoded_bytes());
+            hash.update([0]);
+        }
+    }
     let mut memory = None;
     let mut delivery = Delivery::Baseline;
     if let Some(f) = fault {
@@ -259,6 +296,10 @@ pub fn execute(snapshot: &Snapshot, opts: &Options, phase: Phase<'_>) -> Result<
         exceptions: vec![],
         json_errors: BTreeMap::new(),
         json_sha256: BTreeMap::new(),
+        json_value_sha256: BTreeMap::new(),
+        assertion: None,
+        runtime: None,
+        environment_sha256: format!("{:x}", hash.finalize()),
         adapter_ready: !opts.python(),
         delivery,
         observations: vec![],
@@ -267,21 +308,6 @@ pub fn execute(snapshot: &Snapshot, opts: &Options, phase: Phase<'_>) -> Result<
     if opts.python() {
         read_trace(&journal, fault, &mut run)?;
     }
-    for name in &opts.check_json {
-        let checked = (|| -> Result<String> {
-            let path = file_inside(&work, name)?;
-            let bytes = workspace::read_bounded(&path, 8 * 1024 * 1024)?;
-            let _: serde_json::Value = serde_json::from_slice(&bytes)?;
-            Ok(format!("{:x}", Sha256::digest(&bytes)))
-        })();
-        match checked {
-            Ok(hash) => {
-                run.json_sha256.insert(name.clone(), hash);
-            }
-            Err(e) => {
-                run.json_errors.insert(name.clone(), e.to_string());
-            }
-        }
-    }
+    checks.evaluate(&work, &home, opts, &mut run)?;
     Ok(run)
 }

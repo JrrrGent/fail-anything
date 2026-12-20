@@ -54,8 +54,8 @@ pub fn render(s: &Session, verbose: bool) -> String {
         out.push_str("Baseline output was truncated.\n");
     }
     if !b.clean() {
-        writeln!(out,"Stopped before experiments. Exit {}, timeout {}, adapter ready {}, JSON errors {:?}\n{}",
-            number(b.exit_code),b.timed_out,b.adapter_ready,b.json_errors,clean(&b.stderr)).unwrap();
+        writeln!(out,"Stopped before experiments. Exit {}, timeout {}, adapter ready {}, JSON errors {:?}, assertion {:?}\n{}",
+            number(b.exit_code),b.timed_out,b.adapter_ready,b.json_errors,b.assertion,clean(&b.stderr)).unwrap();
         return out;
     }
     if !s.stable {
@@ -64,7 +64,7 @@ pub fn render(s: &Session, verbose: bool) -> String {
         );
     }
     if s.baseline_matches == Some(false) {
-        out.push_str("Baseline output or checked state changed, or output was truncated. Verification is inconclusive.\n");
+        out.push_str("Saved baseline, platform, runtime, environment or dependencies differ or lack evidence. Cannot verify a repair.\n");
     }
     if s.plan.is_empty() {
         out.push_str("No matching faults. No resilience result.\n");
@@ -88,6 +88,9 @@ pub fn render(s: &Session, verbose: bool) -> String {
             run.duration_ms
         )
         .unwrap();
+        if let Some(result) = &run.assertion {
+            writeln!(out, "     State assertion {result:?}").unwrap();
+        }
         if verbose || case.verdict == Verdict::Failed {
             if !run.json_errors.is_empty() {
                 writeln!(out, "     {:?}", run.json_errors).unwrap();

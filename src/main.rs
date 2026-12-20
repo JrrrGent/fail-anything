@@ -1,3 +1,4 @@
+mod checks;
 mod execution;
 mod mcp;
 mod plan;

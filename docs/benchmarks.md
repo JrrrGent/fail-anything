@@ -1,6 +1,6 @@
 # Open-source workload checks
 
-These are observations of error handling on Windows x86-64 with CPython 3.14.7. Each command ran once without operation wrappers, once with tracing and once per scheduled fault. The controls matched. The table counts delivered experiments, with no extrapolation to untested operations.
+Fail Anything 0.2.0 was tested on Windows x86-64 with CPython 3.14.7. Each command ran once without operation wrappers, once with tracing and once per scheduled fault. The controls matched. The table counts delivered experiments, with no extrapolation to untested operations.
 
 | Workload | Observed calls | Confirmed injections | Failed | Handled | Inconclusive |
 | --- | ---: | ---: | ---: | ---: | ---: |

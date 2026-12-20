@@ -27,6 +27,24 @@ Use `--json` for machine-readable results and `test --help` for all fault names 
 
 Process conditions must be requested explicitly. The tool distinguishes a condition applied to the process from a hook that actually fired. It never counts an unobserved hook as a successful test.
 
+### State checks
+
+Put the checks before `--`. Choose the rule that describes recovery.
+
+- `--check-json totals.json` requires the same JSON value as the clean run. A partial write that changes `1234` to `12` fails.
+- `--schema totals.json=rules.json` accepts any output matching a local JSON Schema. For example, `{"enum":[1000,1234]}` permits either a rollback to 1000 or a complete update. External references are disabled. Combine both flags to require both rules.
+- `--assert check.py` runs your trusted Python script after each execution in the disposable working directory. Use relative paths for the data. A normal return passes, an AssertionError fails, and other exceptions, early exits or timeouts leave a fault unresolved. A broken checker on the clean run stops the suite. The script runs with your permissions, without fault hooks or Python audit restrictions. It uses the command's Python executable in Python mode or `python` on PATH in process mode.
+
+Try the [SQLite transfer](../examples/accounts) from a checkout or release archive.
+
+```sh
+fail-anything test --cwd examples/accounts --fault disk-full --assert check.py -- python transfer.py
+```
+
+The app commits a debit before writing a receipt. A failed write skips the credit and the app exits zero. The checker verifies database integrity and the total balance. The second assertion fails.
+
+Schemas and scripts are read from the initial snapshot and their hashes are saved. Changing one requires a new suite. A permissive check can miss damage, so assert the properties that matter to your application.
+
 ### Reading a result
 
 - **Failed** means evidence such as an uncaught exception, crash, deadline violation or broken declared state check. Decide whether the observed behavior violates your application's contract.
