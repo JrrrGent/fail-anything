@@ -39,7 +39,15 @@ From a local checkout, run `cargo install --path . --locked`.
 
 ## Check the installation
 
-Run `fail-anything --version` and `fail-anything test --help`. For the full demo fixtures, use the ZIP, tarball or a source checkout. The [quick start](../README.md#quick-start) demonstrates a real partial write.
+Run `fail-anything --version`, `fail-anything doctor` and `fail-anything demo`. The built-in demo needs only the native executable. See [first run](first-run.md) for the diagnostic checks and menu.
+
+If the command is missing, reopen the terminal and run `Get-Command fail-anything -All` in PowerShell or `type -a fail-anything` in Bash. Remove older entries from PATH or put the desired location first.
+
+- For an extracted archive, try `.\fail-anything.exe doctor` on Windows or `./fail-anything doctor` on Linux. On Linux, restore execute permission with `chmod +x ./fail-anything` if extraction dropped it.
+- For pip, activate the virtual environment used for installation and check `python -m pip show fail-anything`. Its scripts live under Scripts on Windows or bin on Linux.
+- For npm, run `npm prefix -g`. Add that directory on Windows or its bin subdirectory on Linux. The npm launcher requires Node.js even though the engine is native.
+- For Cargo, check the bin directory inside CARGO_HOME (normally `~/.cargo/bin`).
+- If the system reports a missing GLIBC version, the PyPI Linux wheel targets glibc 2.28 or newer. Cargo can also build locally with your system linker.
 
 ## License history
 

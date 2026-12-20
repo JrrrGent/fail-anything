@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import tarfile
 import tempfile
+import tomllib
 import zipfile
 
 dist = Path("dist").resolve()
@@ -23,8 +24,10 @@ with tempfile.TemporaryDirectory() as work:
     shutil.copy(here / "cli.cjs", package)
     (package / "cli.cjs").chmod(0o755)
     manifest = json.loads((here / "package.json").read_text())
-    wheel, = dist.glob("fail_anything-*-win_amd64.whl")
-    manifest["version"] = wheel.name.split("-")[1]
+    version = tomllib.loads(Path("Cargo.toml").read_text())["package"]["version"]
+    if not (dist / f"fail_anything-{version}-py3-none-win_amd64.whl").is_file():
+        raise ValueError(f"Missing Windows wheel for {version}")
+    manifest["version"] = version
     (package / "package.json").write_text(json.dumps(manifest, indent=2))
     subprocess.run([shutil.which("npm"), "pack", "--ignore-scripts", "--pack-destination", str(dist)],
                    cwd=package, check=True)

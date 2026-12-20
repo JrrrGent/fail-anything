@@ -1,25 +1,34 @@
-# Open-source workload checks
+# Measured workload checks
 
-Fail Anything 0.2.0 was tested on Windows x86-64 with CPython 3.14.7. Each command ran once without operation wrappers, once with tracing and once per scheduled fault. The controls matched. The table counts delivered experiments, with no extrapolation to untested operations.
+Fail Anything 0.3.0, Windows x86-64, CPython 3.14.7. [Raw results](../benchmarks/windows-0.3.0.json) include per-case evidence, repeated outcomes and timings.
 
-| Workload | Observed calls | Confirmed injections | Failed | Handled | Inconclusive |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| [Python-Markdown 3.10](https://github.com/Python-Markdown/markdown) | 3 | 5 | 5 | 0 | 0 |
-| [CPython zipfile](https://github.com/python/cpython/tree/3.14/Lib/zipfile) | 8 | 5 | 4 | 1 | 0 |
+| Workload | Confirmed | Failed | Handled | Inconclusive | Matched reruns | Changed valid JSON | Suite ms | Extra ms/run |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Python-Markdown 3.10](https://github.com/Python-Markdown/markdown) | 5 | 5 | 0 | 0 | 10/10 | unchecked | 3197.9 | 137.7 |
+| [CPython zipfile](https://github.com/python/cpython/tree/3.14/Lib/zipfile) | 5 | 4 | 1 | 0 | 10/10 | unchecked | 1552.2 | 93.7 |
+| [CPython json.tool](https://github.com/python/cpython/blob/3.14/Lib/json/tool.py) | 5 | 5 | 0 | 0 | 10/10 | 1 | 1488.2 | 77.1 |
+| Local recovery fixture | 1 | 1 | 0 | 0 | 2/2 | 1 | 493.9 | 116.4 |
 
-Python-Markdown surfaced a missing input, denied input and output opens, full disk and partial write as uncaught exceptions. The archive command completed after the first output open was denied. Its input and write faults surfaced uncaught exceptions. No archive contents were checked. These results measure the behavior of the CLI under this contract, and make no claim of upstream defects.
+## Interpretation
+
+- Markdown surfaced exceptions for missing or denied inputs, denied output, a full disk and a partial write. zipfile completed after one denied output open. Neither workload had an output integrity rule, so a handled exit cannot establish file integrity.
+- json.tool exited 1 on every injection. Three outputs were missing, one was empty and one was a different valid number. These are responses to forced errors under a strict output requirement. No upstream defect is claimed.
+- The separate local fixture swallowed a partial-write error, exited zero and left a different valid number. Retrying the write restored the original value. The saved selector fired again and verification went from one failed to one handled with a matching baseline. No upstream project was modified.
+
+## Method
+
+The [runner](../benchmarks/run.py) stages tiny fixtures in temporary directories. Each suite uses a control, a traced baseline and one fresh execution per fault. Counts include only confirmed hook deliveries. We ran two more full passes with `verify` before any changes. A match requires the same case ID, target, fault kind, delivery, verdict, reason, exit, exceptions, stdout, state changes and checked value digests and errors. The three upstream workloads matched 30 of 30 comparisons (100% in this sample). No claim is made about other inputs, schedules or platforms.
+
+Suite time is wall time around one `test --json`, including startup, copies, tracing, injections and reporting. Extra time per execution is suite time divided by the number of child executions including the two controls, minus the median of three direct clean runs in separate prepared directories. Direct runs inherit the parent environment. Faults can shorten a run. File caches, antivirus and process startup affect these small samples. This estimate cannot isolate instrumentation cost. The raw data also lists control and trace timings separately.
 
 ## Reproduce
 
-From the checkout, use two fresh disposable directories. Install the pinned third-party package only in the Markdown fixture. The second fixture needs only the Python standard library.
+From the repository with CPython 3.14.7 in a fresh virtual environment, run the following. On Windows append `.exe` to the binary path.
 
 ```sh
-python -m pip install --target target/markdown-fixture Markdown==3.10
-python -c "from pathlib import Path; Path('target/markdown-fixture/sample.md').write_text('# Import results\n',encoding='utf-8')"
-fail-anything test --cwd target/markdown-fixture --fault missing,denied,disk-full,partial-write -- python -m markdown -f output.html sample.md
-
-python -c "from pathlib import Path; import shutil; p=Path('target/zip-fixture'); p.mkdir(parents=True,exist_ok=True); shutil.copy('examples/ledger/orders.json',p)"
-fail-anything test --cwd target/zip-fixture --fault missing,denied,disk-full,partial-write -- python -m zipfile -c orders.zip orders.json
+python -m pip install Markdown==3.10
+cargo build --locked --release
+python benchmarks/run.py target/release/fail-anything > results.json
 ```
 
-Read each fixture's `.fail-anything/report.json` for per-run timings and tracebacks. Exit 1 is expected for these versions. Paths, call order and exception handling can differ by platform or dependency version.
+The runner copies the installed Markdown module into its fixture. No network service, paid API or agent is needed during the experiment.

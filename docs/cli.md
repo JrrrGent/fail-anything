@@ -4,6 +4,9 @@ Pick a short, deterministic command that finishes on its own. Run from the proje
 
 | Command | Purpose |
 | --- | --- |
+| `fail-anything` | Open the [interactive menu](first-run.md#keyboard-menu) or print help in automation |
+| `fail-anything doctor` | Check required workspace access and optional runtimes, adapters and agents |
+| `fail-anything demo` | Test, replay and verify an embedded disposable workload |
 | `fail-anything scan -- python app.py` | Check the baseline and preview targets without injecting faults |
 | `fail-anything test --fault missing,denied -- python app.py` | Limit the run to selected faults |
 | `fail-anything test --without config.json -- node app.js` | Run any command with a copied input removed |

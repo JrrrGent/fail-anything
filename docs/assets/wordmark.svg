@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="510" height="90" viewBox="0 0 510 90" role="img" aria-labelledby="name">
+  <title id="name">Fail Anything</title>
+  <rect x="1" y="1" width="508" height="88" rx="14" fill="#101922"/>
+  <g fill="#ff866c">
+    <path d="M27 21h49l-6 10H38v10H27zM27 48h11v21H27z"/>
+    <path d="M47 40h19l-6 10H41z" fill="#6de7c2"/>
+  </g>
+  <text x="96" y="60" fill="#f3f6f9" font-family="DejaVu Sans Mono,Consolas,monospace" font-size="44" font-weight="700" letter-spacing="3">FAIL ANYTHING</text>
+</svg>

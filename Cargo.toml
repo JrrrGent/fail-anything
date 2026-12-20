@@ -1,6 +1,6 @@
 [package]
 name = "fail-anything"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 rust-version = "1.89"
 description = "Run a command under observed faults and replay the evidence"
@@ -9,11 +9,13 @@ readme = "README.md"
 keywords = ["fault-injection", "resilience", "testing", "chaos", "cli"]
 categories = ["command-line-utilities", "development-tools::testing"]
 repository = "https://github.com/JrrrGent/fail-anything"
-include = ["src/**", "adapters/*.py", "skills/**", "examples/*/*.py", "examples/*/*.json", "README.md", "LICENSE", "NOTICE", "Cargo.lock", "docs/**", "tests/**"]
+include = ["src/**", "adapters/*.py", "skills/**", "examples/*/*.py", "examples/*/*.json", "README.md", "LICENSE", "NOTICE", "Cargo.lock", "docs/**", "tests/**", "benchmarks/**"]
 
 [dependencies]
 anyhow = "1"
 clap = { version = "4.5", features = ["derive"] }
+console = { version = "0.16", default-features = false, features = ["std"] }
+shlex = "1.3"
 jsonschema = { version = "0.66.1", default-features = false, features = ["arbitrary-precision"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["arbitrary_precision"] }

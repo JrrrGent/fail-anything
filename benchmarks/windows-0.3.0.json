@@ -1,0 +1,991 @@
+{
+  "tool": "fail-anything 0.3.0",
+  "os": "Windows",
+  "machine": "AMD64",
+  "python": "3.14.7",
+  "markdown": "3.10",
+  "workloads": [
+    {
+      "name": "Markdown",
+      "direct_ms": [
+        488.1,
+        319.1,
+        298.4
+      ],
+      "suite_ms": 3197.9,
+      "extra_ms_per_execution": 137.7,
+      "control_ms": [
+        322,
+        320,
+        312
+      ],
+      "trace_ms": [
+        324,
+        297,
+        326
+      ],
+      "summary": {
+        "failed": 5,
+        "handled": 0,
+        "inconclusive": 0,
+        "exit_code": 1
+      },
+      "injected": 5,
+      "reproduced": [
+        5,
+        5
+      ],
+      "valid_json_changes": 0,
+      "cases": [
+        {
+          "id": "001",
+          "target": "sample.md",
+          "kind": "missing",
+          "delivery": "injected",
+          "verdict": "failed",
+          "reason": "uncaught exception",
+          "code": 1,
+          "exceptions": [
+            "FileNotFoundError"
+          ],
+          "errors": {},
+          "values": {},
+          "stdout": "",
+          "changed": false
+        },
+        {
+          "id": "002",
+          "target": "sample.md",
+          "kind": "denied",
+          "delivery": "injected",
+          "verdict": "failed",
+          "reason": "uncaught exception",
+          "code": 1,
+          "exceptions": [
+            "PermissionError"
+          ],
+          "errors": {},
+          "values": {},
+          "stdout": "",
+          "changed": false
+        },
+        {
+          "id": "003",
+          "target": "out.html",
+          "kind": "denied",
+          "delivery": "injected",
+          "verdict": "failed",
+          "reason": "uncaught exception",
+          "code": 1,
+          "exceptions": [
+            "PermissionError"
+          ],
+          "errors": {},
+          "values": {},
+          "stdout": "",
+          "changed": false
+        },
+        {
+          "id": "004",
+          "target": "out.html",
+          "kind": "disk-full",
+          "delivery": "injected",
+          "verdict": "failed",
+          "reason": "uncaught exception",
+          "code": 1,
+          "exceptions": [
+            "OSError"
+          ],
+          "errors": {},
+          "values": {},
+          "stdout": "",
+          "changed": false
+        },
+        {
+          "id": "005",
+          "target": "out.html",
+          "kind": "partial-write",
+          "delivery": "injected",
+          "verdict": "failed",
+          "reason": "uncaught exception",
+          "code": 1,
+          "exceptions": [
+            "OSError"
+          ],
+          "errors": {},
+          "values": {},
+          "stdout": "",
+          "changed": false
+        }
+      ],
+      "reruns": [
+        [
+          {
+            "id": "001",
+            "target": "sample.md",
+            "kind": "missing",
+            "delivery": "injected",
+            "verdict": "failed",
+            "reason": "uncaught exception",
+            "code": 1,
+            "exceptions": [
+              "FileNotFoundError"
+            ],
+            "errors": {},
+            "values": {},
+            "stdout": "",
+            "changed": false
+          },
+          {
+            "id": "002",
+            "target": "sample.md",
+            "kind": "denied",
+            "delivery": "injected",
+            "verdict": "failed",
+            "reason": "uncaught exception",
+            "code": 1,
+            "exceptions": [
+              "PermissionError"
+            ],
+            "errors": {},
+            "values": {},
+            "stdout": "",
+            "changed": false
+          },
+          {
+            "id": "003",
+            "target": "out.html",
+            "kind": "denied",
+            "delivery": "injected",
+            "verdict": "failed",
+            "reason": "uncaught exception",
+            "code": 1,
+            "exceptions": [
+              "PermissionError"
+            ],
+            "errors": {},
+            "values": {},
+            "stdout": "",
+            "changed": false
+          },
+          {
+            "id": "004",
+            "target": "out.html",
+            "kind": "disk-full",
+            "delivery": "injected",
+            "verdict": "failed",
+            "reason": "uncaught exception",
+            "code": 1,
+            "exceptions": [
+              "OSError"
+            ],
+            "errors": {},
+            "values": {},
+            "stdout": "",
+            "changed": false
+          },
+          {
+            "id": "005",
+            "target": "out.html",
+            "kind": "partial-write",
+            "delivery": "injected",
+            "verdict": "failed",
+            "reason": "uncaught exception",
+            "code": 1,
+            "exceptions": [
+              "OSError"
+            ],
+            "errors": {},
+            "values": {},
+            "stdout": "",
+            "changed": false
+          }
+        ],
+        [
+          {
+            "id": "001",
+            "target": "sample.md",
+            "kind": "missing",
+            "delivery": "injected",
+            "verdict": "failed",
+            "reason": "uncaught exception",
+            "code": 1,
+            "exceptions": [
+              "FileNotFoundError"
+            ],
+            "errors": {},
+            "values": {},
+            "stdout": "",
+            "changed": false
+          },
+          {
+            "id": "002",
+            "target": "sample.md",
+            "kind": "denied",
+            "delivery": "injected",
+            "verdict": "failed",
+            "reason": "uncaught exception",
+            "code": 1,
+            "exceptions": [
+              "PermissionError"
+            ],
+            "errors": {},
+            "values": {},
+            "stdout": "",
+            "changed": false
+          },
+          {
+            "id": "003",
+            "target": "out.html",
+            "kind": "denied",
+            "delivery": "injected",
+            "verdict": "failed",
+            "reason": "uncaught exception",
+            "code": 1,
+            "exceptions": [
+              "PermissionError"
+            ],
+            "errors": {},
+            "values": {},
+            "stdout": "",
+            "changed": false
+          },
+          {
+            "id": "004",
+            "target": "out.html",
+            "kind": "disk-full",
+            "delivery": "injected",
+            "verdict": "failed",
+            "reason": "uncaught exception",
+            "code": 1,
+            "exceptions": [
+              "OSError"
+            ],
+            "errors": {},
+            "values": {},
+            "stdout": "",
+            "changed": false
+          },
+          {
+            "id": "005",
+            "target": "out.html",
+            "kind": "partial-write",
+            "delivery": "injected",
+            "verdict": "failed",
+            "reason": "uncaught exception",
+            "code": 1,
+            "exceptions": [
+              "OSError"
+            ],
+            "errors": {},
+            "values": {},
+            "stdout": "",
+            "changed": false
+          }
+        ]
+      ]
+    },
+    {
+      "name": "zipfile",
+      "direct_ms": [
+        132.1,
+        128.0,
+        114.0
+      ],
+      "suite_ms": 1552.2,
+      "extra_ms_per_execution": 93.7,
+      "control_ms": [
+        202,
+        196,
+        242
+      ],
+      "trace_ms": [
+        192,
+        183,
+        201
+      ],
+      "summary": {
+        "failed": 4,
+        "handled": 1,
+        "inconclusive": 0,
+        "exit_code": 1
+      },
+      "injected": 5,
+      "reproduced": [
+        5,
+        5
+      ],
+      "valid_json_changes": 0,
+      "cases": [
+        {
+          "id": "001",
+          "target": "out.zip",
+          "kind": "denied",
+          "delivery": "injected",
+          "verdict": "handled",
+          "reason": "completed within declared checks",
+          "code": 0,
+          "exceptions": [],
+          "errors": {},
+          "values": {},
+          "stdout": "",
+          "changed": false
+        },
+        {
+          "id": "002",
+          "target": "orders.json",
+          "kind": "missing",
+          "delivery": "injected",
+          "verdict": "failed",
+          "reason": "uncaught exception",
+          "code": 1,
+          "exceptions": [
+            "FileNotFoundError"
+          ],
+          "errors": {},
+          "values": {},
+          "stdout": "",
+          "changed": false
+        },
+        {
+          "id": "003",
+          "target": "orders.json",
+          "kind": "denied",
+          "delivery": "injected",
+          "verdict": "failed",
+          "reason": "uncaught exception",
+          "code": 1,
+          "exceptions": [
+            "PermissionError"
+          ],
+          "errors": {},
+          "values": {},
+          "stdout": "",
+          "changed": false
+        },
+        {
+          "id": "004",
+          "target": "out.zip",
+          "kind": "disk-full",
+          "delivery": "injected",
+          "verdict": "failed",
+          "reason": "uncaught exception",
+          "code": 1,
+          "exceptions": [
+            "OSError"
+          ],
+          "errors": {},
+          "values": {},
+          "stdout": "",
+          "changed": false
+        },
+        {
+          "id": "005",
+          "target": "out.zip",
+          "kind": "partial-write",
+          "delivery": "injected",
+          "verdict": "failed",
+          "reason": "uncaught exception",
+          "code": 1,
+          "exceptions": [
+            "OSError"
+          ],
+          "errors": {},
+          "values": {},
+          "stdout": "",
+          "changed": false
+        }
+      ],
+      "reruns": [
+        [
+          {
+            "id": "001",
+            "target": "out.zip",
+            "kind": "denied",
+            "delivery": "injected",
+            "verdict": "handled",
+            "reason": "completed within declared checks",
+            "code": 0,
+            "exceptions": [],
+            "errors": {},
+            "values": {},
+            "stdout": "",
+            "changed": false
+          },
+          {
+            "id": "002",
+            "target": "orders.json",
+            "kind": "missing",
+            "delivery": "injected",
+            "verdict": "failed",
+            "reason": "uncaught exception",
+            "code": 1,
+            "exceptions": [
+              "FileNotFoundError"
+            ],
+            "errors": {},
+            "values": {},
+            "stdout": "",
+            "changed": false
+          },
+          {
+            "id": "003",
+            "target": "orders.json",
+            "kind": "denied",
+            "delivery": "injected",
+            "verdict": "failed",
+            "reason": "uncaught exception",
+            "code": 1,
+            "exceptions": [
+              "PermissionError"
+            ],
+            "errors": {},
+            "values": {},
+            "stdout": "",
+            "changed": false
+          },
+          {
+            "id": "004",
+            "target": "out.zip",
+            "kind": "disk-full",
+            "delivery": "injected",
+            "verdict": "failed",
+            "reason": "uncaught exception",
+            "code": 1,
+            "exceptions": [
+              "OSError"
+            ],
+            "errors": {},
+            "values": {},
+            "stdout": "",
+            "changed": false
+          },
+          {
+            "id": "005",
+            "target": "out.zip",
+            "kind": "partial-write",
+            "delivery": "injected",
+            "verdict": "failed",
+            "reason": "uncaught exception",
+            "code": 1,
+            "exceptions": [
+              "OSError"
+            ],
+            "errors": {},
+            "values": {},
+            "stdout": "",
+            "changed": false
+          }
+        ],
+        [
+          {
+            "id": "001",
+            "target": "out.zip",
+            "kind": "denied",
+            "delivery": "injected",
+            "verdict": "handled",
+            "reason": "completed within declared checks",
+            "code": 0,
+            "exceptions": [],
+            "errors": {},
+            "values": {},
+            "stdout": "",
+            "changed": false
+          },
+          {
+            "id": "002",
+            "target": "orders.json",
+            "kind": "missing",
+            "delivery": "injected",
+            "verdict": "failed",
+            "reason": "uncaught exception",
+            "code": 1,
+            "exceptions": [
+              "FileNotFoundError"
+            ],
+            "errors": {},
+            "values": {},
+            "stdout": "",
+            "changed": false
+          },
+          {
+            "id": "003",
+            "target": "orders.json",
+            "kind": "denied",
+            "delivery": "injected",
+            "verdict": "failed",
+            "reason": "uncaught exception",
+            "code": 1,
+            "exceptions": [
+              "PermissionError"
+            ],
+            "errors": {},
+            "values": {},
+            "stdout": "",
+            "changed": false
+          },
+          {
+            "id": "004",
+            "target": "out.zip",
+            "kind": "disk-full",
+            "delivery": "injected",
+            "verdict": "failed",
+            "reason": "uncaught exception",
+            "code": 1,
+            "exceptions": [
+              "OSError"
+            ],
+            "errors": {},
+            "values": {},
+            "stdout": "",
+            "changed": false
+          },
+          {
+            "id": "005",
+            "target": "out.zip",
+            "kind": "partial-write",
+            "delivery": "injected",
+            "verdict": "failed",
+            "reason": "uncaught exception",
+            "code": 1,
+            "exceptions": [
+              "OSError"
+            ],
+            "errors": {},
+            "values": {},
+            "stdout": "",
+            "changed": false
+          }
+        ]
+      ]
+    },
+    {
+      "name": "json.tool",
+      "direct_ms": [
+        135.5,
+        151.6,
+        116.4
+      ],
+      "suite_ms": 1488.2,
+      "extra_ms_per_execution": 77.1,
+      "control_ms": [
+        187,
+        173,
+        191
+      ],
+      "trace_ms": [
+        180,
+        191,
+        187
+      ],
+      "summary": {
+        "failed": 5,
+        "handled": 0,
+        "inconclusive": 0,
+        "exit_code": 1
+      },
+      "injected": 5,
+      "reproduced": [
+        5,
+        5
+      ],
+      "valid_json_changes": 1,
+      "cases": [
+        {
+          "id": "001",
+          "target": "orders.json",
+          "kind": "missing",
+          "delivery": "injected",
+          "verdict": "failed",
+          "reason": "JSON state check failed",
+          "code": 1,
+          "exceptions": [
+            "FileNotFoundError"
+          ],
+          "errors": {
+            "out.json": "The system cannot find the file specified. (os error 2)"
+          },
+          "values": {},
+          "stdout": "",
+          "changed": true
+        },
+        {
+          "id": "002",
+          "target": "orders.json",
+          "kind": "denied",
+          "delivery": "injected",
+          "verdict": "failed",
+          "reason": "JSON state check failed",
+          "code": 1,
+          "exceptions": [
+            "PermissionError"
+          ],
+          "errors": {
+            "out.json": "The system cannot find the file specified. (os error 2)"
+          },
+          "values": {},
+          "stdout": "",
+          "changed": true
+        },
+        {
+          "id": "003",
+          "target": "out.json",
+          "kind": "denied",
+          "delivery": "injected",
+          "verdict": "failed",
+          "reason": "JSON state check failed",
+          "code": 1,
+          "exceptions": [
+            "PermissionError"
+          ],
+          "errors": {
+            "out.json": "The system cannot find the file specified. (os error 2)"
+          },
+          "values": {},
+          "stdout": "",
+          "changed": true
+        },
+        {
+          "id": "004",
+          "target": "out.json",
+          "kind": "disk-full",
+          "delivery": "injected",
+          "verdict": "failed",
+          "reason": "JSON state check failed",
+          "code": 1,
+          "exceptions": [
+            "OSError"
+          ],
+          "errors": {
+            "out.json": "EOF while parsing a value at line 1 column 0"
+          },
+          "values": {},
+          "stdout": "",
+          "changed": true
+        },
+        {
+          "id": "005",
+          "target": "out.json",
+          "kind": "partial-write",
+          "delivery": "injected",
+          "verdict": "failed",
+          "reason": "JSON state check failed",
+          "code": 1,
+          "exceptions": [
+            "OSError"
+          ],
+          "errors": {
+            "out.json": "JSON value differs from clean baseline"
+          },
+          "values": {
+            "out.json": "6b51d431df5d7f141cbececcf79edf3dd861c3b4069f0b11661a3eefacbba918"
+          },
+          "stdout": "",
+          "changed": true
+        }
+      ],
+      "reruns": [
+        [
+          {
+            "id": "001",
+            "target": "orders.json",
+            "kind": "missing",
+            "delivery": "injected",
+            "verdict": "failed",
+            "reason": "JSON state check failed",
+            "code": 1,
+            "exceptions": [
+              "FileNotFoundError"
+            ],
+            "errors": {
+              "out.json": "The system cannot find the file specified. (os error 2)"
+            },
+            "values": {},
+            "stdout": "",
+            "changed": true
+          },
+          {
+            "id": "002",
+            "target": "orders.json",
+            "kind": "denied",
+            "delivery": "injected",
+            "verdict": "failed",
+            "reason": "JSON state check failed",
+            "code": 1,
+            "exceptions": [
+              "PermissionError"
+            ],
+            "errors": {
+              "out.json": "The system cannot find the file specified. (os error 2)"
+            },
+            "values": {},
+            "stdout": "",
+            "changed": true
+          },
+          {
+            "id": "003",
+            "target": "out.json",
+            "kind": "denied",
+            "delivery": "injected",
+            "verdict": "failed",
+            "reason": "JSON state check failed",
+            "code": 1,
+            "exceptions": [
+              "PermissionError"
+            ],
+            "errors": {
+              "out.json": "The system cannot find the file specified. (os error 2)"
+            },
+            "values": {},
+            "stdout": "",
+            "changed": true
+          },
+          {
+            "id": "004",
+            "target": "out.json",
+            "kind": "disk-full",
+            "delivery": "injected",
+            "verdict": "failed",
+            "reason": "JSON state check failed",
+            "code": 1,
+            "exceptions": [
+              "OSError"
+            ],
+            "errors": {
+              "out.json": "EOF while parsing a value at line 1 column 0"
+            },
+            "values": {},
+            "stdout": "",
+            "changed": true
+          },
+          {
+            "id": "005",
+            "target": "out.json",
+            "kind": "partial-write",
+            "delivery": "injected",
+            "verdict": "failed",
+            "reason": "JSON state check failed",
+            "code": 1,
+            "exceptions": [
+              "OSError"
+            ],
+            "errors": {
+              "out.json": "JSON value differs from clean baseline"
+            },
+            "values": {
+              "out.json": "6b51d431df5d7f141cbececcf79edf3dd861c3b4069f0b11661a3eefacbba918"
+            },
+            "stdout": "",
+            "changed": true
+          }
+        ],
+        [
+          {
+            "id": "001",
+            "target": "orders.json",
+            "kind": "missing",
+            "delivery": "injected",
+            "verdict": "failed",
+            "reason": "JSON state check failed",
+            "code": 1,
+            "exceptions": [
+              "FileNotFoundError"
+            ],
+            "errors": {
+              "out.json": "The system cannot find the file specified. (os error 2)"
+            },
+            "values": {},
+            "stdout": "",
+            "changed": true
+          },
+          {
+            "id": "002",
+            "target": "orders.json",
+            "kind": "denied",
+            "delivery": "injected",
+            "verdict": "failed",
+            "reason": "JSON state check failed",
+            "code": 1,
+            "exceptions": [
+              "PermissionError"
+            ],
+            "errors": {
+              "out.json": "The system cannot find the file specified. (os error 2)"
+            },
+            "values": {},
+            "stdout": "",
+            "changed": true
+          },
+          {
+            "id": "003",
+            "target": "out.json",
+            "kind": "denied",
+            "delivery": "injected",
+            "verdict": "failed",
+            "reason": "JSON state check failed",
+            "code": 1,
+            "exceptions": [
+              "PermissionError"
+            ],
+            "errors": {
+              "out.json": "The system cannot find the file specified. (os error 2)"
+            },
+            "values": {},
+            "stdout": "",
+            "changed": true
+          },
+          {
+            "id": "004",
+            "target": "out.json",
+            "kind": "disk-full",
+            "delivery": "injected",
+            "verdict": "failed",
+            "reason": "JSON state check failed",
+            "code": 1,
+            "exceptions": [
+              "OSError"
+            ],
+            "errors": {
+              "out.json": "EOF while parsing a value at line 1 column 0"
+            },
+            "values": {},
+            "stdout": "",
+            "changed": true
+          },
+          {
+            "id": "005",
+            "target": "out.json",
+            "kind": "partial-write",
+            "delivery": "injected",
+            "verdict": "failed",
+            "reason": "JSON state check failed",
+            "code": 1,
+            "exceptions": [
+              "OSError"
+            ],
+            "errors": {
+              "out.json": "JSON value differs from clean baseline"
+            },
+            "values": {
+              "out.json": "6b51d431df5d7f141cbececcf79edf3dd861c3b4069f0b11661a3eefacbba918"
+            },
+            "stdout": "",
+            "changed": true
+          }
+        ]
+      ]
+    },
+    {
+      "name": "recovery fixture",
+      "direct_ms": [
+        59.3,
+        48.2,
+        28.8
+      ],
+      "suite_ms": 493.9,
+      "extra_ms_per_execution": 116.4,
+      "control_ms": [
+        137,
+        162,
+        127
+      ],
+      "trace_ms": [
+        138,
+        144,
+        144
+      ],
+      "summary": {
+        "failed": 1,
+        "handled": 0,
+        "inconclusive": 0,
+        "exit_code": 1
+      },
+      "injected": 1,
+      "reproduced": [
+        1,
+        1
+      ],
+      "valid_json_changes": 1,
+      "cases": [
+        {
+          "id": "001",
+          "target": "out.json",
+          "kind": "partial-write",
+          "delivery": "injected",
+          "verdict": "failed",
+          "reason": "JSON state check failed",
+          "code": 0,
+          "exceptions": [],
+          "errors": {
+            "out.json": "JSON value differs from clean baseline"
+          },
+          "values": {
+            "out.json": "6b51d431df5d7f141cbececcf79edf3dd861c3b4069f0b11661a3eefacbba918"
+          },
+          "stdout": "",
+          "changed": true
+        }
+      ],
+      "reruns": [
+        [
+          {
+            "id": "001",
+            "target": "out.json",
+            "kind": "partial-write",
+            "delivery": "injected",
+            "verdict": "failed",
+            "reason": "JSON state check failed",
+            "code": 0,
+            "exceptions": [],
+            "errors": {
+              "out.json": "JSON value differs from clean baseline"
+            },
+            "values": {
+              "out.json": "6b51d431df5d7f141cbececcf79edf3dd861c3b4069f0b11661a3eefacbba918"
+            },
+            "stdout": "",
+            "changed": true
+          }
+        ],
+        [
+          {
+            "id": "001",
+            "target": "out.json",
+            "kind": "partial-write",
+            "delivery": "injected",
+            "verdict": "failed",
+            "reason": "JSON state check failed",
+            "code": 0,
+            "exceptions": [],
+            "errors": {
+              "out.json": "JSON value differs from clean baseline"
+            },
+            "values": {
+              "out.json": "6b51d431df5d7f141cbececcf79edf3dd861c3b4069f0b11661a3eefacbba918"
+            },
+            "stdout": "",
+            "changed": true
+          }
+        ]
+      ],
+      "repair": [
+        {
+          "id": "001",
+          "target": "out.json",
+          "kind": "partial-write",
+          "delivery": "injected",
+          "verdict": "handled",
+          "reason": "completed within declared checks",
+          "code": 0,
+          "exceptions": [],
+          "errors": {},
+          "values": {
+            "out.json": "03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4"
+          },
+          "stdout": "",
+          "changed": false
+        }
+      ]
+    }
+  ]
+}

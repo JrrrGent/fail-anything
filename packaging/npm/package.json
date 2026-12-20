@@ -8,5 +8,5 @@
   "os": ["win32", "linux"],
   "cpu": ["x64"],
   "engines": { "node": ">=18" },
-  "files": ["cli.cjs", "bin/", "NOTICE", "THIRD_PARTY_LICENSES.txt", "examples/", "skills/", "docs/"]
+  "files": ["cli.cjs", "bin/", "NOTICE", "THIRD_PARTY_LICENSES.txt", "examples/", "skills/", "docs/", "benchmarks/"]
 }

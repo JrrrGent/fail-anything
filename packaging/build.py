@@ -30,7 +30,7 @@ with zipfile.ZipFile(wheel) as archive:
 with tempfile.TemporaryDirectory() as work:
     package = Path(work)
     # Only tracked examples. Never ship a developer's saved experiment reports.
-    files = subprocess.check_output(["git", "ls-files", "-z", "--", "skills", "examples", "docs"])
+    files = subprocess.check_output(["git", "ls-files", "-z", "--", "skills", "examples", "docs", "benchmarks"])
     for filename in files.decode().split("\0"):
         if filename:
             dest = package / filename

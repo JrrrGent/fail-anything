@@ -126,23 +126,16 @@ pub fn prepare_command(
     } else {
         exe.to_owned()
     };
-    // Prefer a real Python installation over a Windows Store alias on PATH.
-    // Launchers in an explicitly selected virtual environment keep priority.
-    #[cfg(windows)]
+    // Some Linux distributions install only python3. Avoid Windows Store aliases.
     let program = if exe.components().count() == 1
-        && (args[0].to_ascii_lowercase().starts_with("python")
-            || args[0].eq_ignore_ascii_case("py"))
-    {
-        let name = if args[0].to_lowercase().ends_with(".exe") {
-            args[0].clone()
-        } else {
-            format!("{}.exe", args[0])
-        };
-        std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default())
-            .filter(|p| p.is_absolute() && !p.ends_with("WindowsApps"))
-            .map(|p| p.join(&name))
-            .find(|p| p.is_file())
-            .unwrap_or(program)
+        && matches!(
+            args[0].as_str(),
+            "python" | "python3" | "python.exe" | "python3.exe"
+        ) {
+        let name = args[0].trim_end_matches(".exe");
+        crate::find_program(name)
+            .or_else(|| if args[0]=="python" {crate::find_program("python3")} else {None})
+            .context("Python not found. Install CPython 3.11–3.15 on PATH or specify its absolute path. Run fail-anything doctor")?
     } else {
         program
     };
@@ -277,7 +270,7 @@ pub fn execute(
             );
     }
     let out = process::run(&mut cmd, opts.timeout_ms, memory)
-        .with_context(|| format!("could not execute {:?}", opts.command[0]))?;
+        .with_context(|| format!("could not execute {:?}. Check PATH and execute permissions or supply an absolute executable path", opts.command[0]))?;
     #[cfg(unix)]
     let signal = std::os::unix::process::ExitStatusExt::signal(&out.status);
     #[cfg(windows)]

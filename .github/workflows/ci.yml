@@ -39,6 +39,9 @@ jobs:
           python packaging/build.py
           python -m pip install --no-index dist/*.whl
           fail-anything --version
+          fail-anything doctor
+          fail-anything demo
+          python packaging/smoke.py
           fail-anything scan --cwd examples/ledger -- python ledger.py
       - if: matrix.python == '3.14'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
@@ -64,6 +67,7 @@ jobs:
           python3 packaging/npm/build.py
           npm install --prefix "$RUNNER_TEMP/smoke" --offline --ignore-scripts ./dist/fail-anything.tgz
           "$RUNNER_TEMP/smoke/node_modules/.bin/fail-anything" --version
+          "$RUNNER_TEMP/smoke/node_modules/.bin/fail-anything" demo
           "$RUNNER_TEMP/smoke/node_modules/.bin/fail-anything" scan --cwd examples/ledger -- python3 ledger.py
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
@@ -90,7 +94,7 @@ jobs:
         run: |
           files=(fail-anything-windows-x86_64.zip fail-anything-linux-x86_64.tar.gz fail_anything-*.whl fail-anything.tgz)
           sha256sum "${files[@]}" > SHA256SUMS
-          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Fail Anything $GITHUB_REF_NAME" --generate-notes --notes "Windows and Linux x86-64 builds, Python wheels and npm bundle. See the [installation guide](https://github.com/$GH_REPO/blob/$GITHUB_REF_NAME/docs/install.md). Use trusted commands and disposable data." "${files[@]}" SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Fail Anything $GITHUB_REF_NAME" --generate-notes --notes "Run \`fail-anything doctor\` to check your setup and \`fail-anything demo\` to reproduce a failure and verify recovery. Launch \`fail-anything\` for the keyboard menu. Includes Windows and Linux x86-64 builds, Python wheels and an npm bundle. [Installation guide](https://github.com/$GH_REPO/blob/$GITHUB_REF_NAME/docs/install.md) · [Measured results](https://github.com/$GH_REPO/blob/$GITHUB_REF_NAME/docs/benchmarks.md)" "${files[@]}" SHA256SUMS
       - name: Publish the same npm bundle to GitHub Packages
         env:
           NODE_AUTH_TOKEN: ${{ github.token }}

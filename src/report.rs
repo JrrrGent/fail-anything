@@ -27,7 +27,20 @@ fn label(f: &Fault) -> String {
     )
 }
 
-pub fn render(s: &Session, verbose: bool) -> String {
+pub fn cwd_arg(cwd: &std::path::Path) -> String {
+    if cwd == std::path::Path::new(".") {
+        return String::new();
+    }
+    let path = cwd.to_string_lossy();
+    #[cfg(windows)]
+    let quoted = format!("'{}'", path.replace('\'', "''"));
+    #[cfg(not(windows))]
+    let quoted = shlex::try_quote(&path).unwrap().to_string();
+    format!(" --cwd {}", clean(&quoted))
+}
+
+pub fn render(s: &Session, verbose: bool, cwd: &std::path::Path) -> String {
+    let at = cwd_arg(cwd);
     let mut out = String::new();
     let b = &s.baseline;
     writeln!(out, "Fail Anything  /  {}  /  {}", s.mode, s.platform).unwrap();
@@ -56,6 +69,11 @@ pub fn render(s: &Session, verbose: bool) -> String {
     if !b.clean() {
         writeln!(out,"Stopped before experiments. Exit {}, timeout {}, adapter ready {}, JSON errors {:?}, assertion {:?}\n{}",
             number(b.exit_code),b.timed_out,b.adapter_ready,b.json_errors,b.assertion,clean(&b.stderr)).unwrap();
+        writeln!(
+            out,
+            "Resolve the baseline error before injecting faults. Check  fail-anything doctor{at}"
+        )
+        .unwrap();
         return out;
     }
     if !s.stable {
@@ -68,10 +86,24 @@ pub fn render(s: &Session, verbose: bool) -> String {
     }
     if s.plan.is_empty() {
         out.push_str("No matching faults. No resilience result.\n");
+        out.push_str("Try a command that accesses local inputs or add --without PATH before --.\n");
+    }
+    if s.options.check_json.is_empty()
+        && s.options.schema.is_empty()
+        && s.options.assertion.is_none()
+        && s.baseline
+            .observations
+            .iter()
+            .any(|site| site.op == "write")
+    {
+        out.push_str("Writes observed without a state check. Add --check-json FILE or --assert check.py before -- to catch silent damage.\n");
     }
     if s.mode == "scan" {
         for (i, f) in s.plan.iter().enumerate() {
             writeln!(out, "{:03}  {}", i + 1, label(f)).unwrap();
+        }
+        if !s.plan.is_empty() {
+            out.push_str("Run the plan by replacing scan with test in your command.\n");
         }
         return out;
     }
@@ -113,11 +145,48 @@ pub fn render(s: &Session, verbose: bool) -> String {
         s.summary.failed, s.summary.handled, s.summary.inconclusive
     )
     .unwrap();
-    if let Some(first) = s.cases.iter().find(|c| c.verdict == Verdict::Failed) {
+    for case in s
+        .cases
+        .iter()
+        .filter(|c| c.verdict == Verdict::Failed)
+        .take(if verbose { usize::MAX } else { 3 })
+    {
         writeln!(
             out,
-            "Replay with  fail-anything replay {} --verbose",
-            first.id
+            "Replay  fail-anything replay {} --verbose{at}",
+            case.id
+        )
+        .unwrap();
+    }
+    if s.summary.failed > 0 {
+        if s.summary.failed > 3 && !verbose {
+            writeln!(
+                out,
+                "Use --verbose for all {} replay commands.",
+                s.summary.failed
+            )
+            .unwrap();
+        }
+        writeln!(
+            out,
+            "Repair  fail-anything fix --agent codex --launch{at}\nCheck   fail-anything verify{at}"
+        )
+        .unwrap();
+    } else if let Some(case) = s.cases.iter().find(|c| c.verdict == Verdict::Inconclusive) {
+        writeln!(
+            out,
+            "Inspect  fail-anything replay {} --verbose{at}",
+            case.id
+        )
+        .unwrap();
+    } else if s.mode == "replay" && s.summary.exit_code == 0 {
+        writeln!(out, "Check all saved cases  fail-anything verify{at}").unwrap();
+    } else if s.mode == "verify" && s.summary.exit_code == 0 {
+        out.push_str("Saved checks passed. Keep the reproducer as a regression test.\n");
+    } else if s.mode == "test" && !s.cases.is_empty() {
+        writeln!(
+            out,
+            "Inspect the evidence  fail-anything report --verbose{at}"
         )
         .unwrap();
     }
