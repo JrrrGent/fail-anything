@@ -11,26 +11,28 @@ Download the [latest release](https://github.com/JrrrGent/fail-anything/releases
 
 ## pip
 
-Use a virtual environment with Python 3.11–3.14. pip selects the matching Windows or Linux wheel from GitHub Releases. To install offline, download the matching wheel and pass its local path to `python -m pip install`.
+Use a virtual environment with Python 3.11–3.14. pip selects the matching Windows or Linux wheel from [PyPI](https://pypi.org/project/fail-anything/). To install offline, download the matching wheel and pass its local path to `python -m pip install`.
 
 ```sh
-python -m pip install --no-index -f https://github.com/JrrrGent/fail-anything/releases/expanded_assets/v0.1.2 fail-anything
+python -m pip install fail-anything
 ```
 
 ## npm
 
-With Node.js 18 or newer, download [fail-anything.tgz](https://github.com/JrrrGent/fail-anything/releases/latest/download/fail-anything.tgz) and run the following command from the download directory. This works even when npm blocks remote tarball installs. The package includes both executables and a launcher. JavaScript and TypeScript applications currently use process mode.
+With Node.js 18 or newer, install [fail-anything from npm](https://www.npmjs.com/package/fail-anything). The package includes both executables and a launcher. JavaScript and TypeScript applications currently use process mode.
 
 ```sh
-npm install -g ./fail-anything.tgz --offline
+npm install -g fail-anything
 ```
+
+For offline installation, download [fail-anything.tgz](https://github.com/JrrrGent/fail-anything/releases/latest/download/fail-anything.tgz) and run `npm install -g ./fail-anything.tgz --offline` in the download directory.
 
 ## Cargo
 
-Use Rust 1.89 or newer, Git and a native linker. Cargo builds the tagged source.
+Use Rust 1.89 or newer and a native linker. Cargo builds the [published crate](https://crates.io/crates/fail-anything).
 
 ```sh
-cargo install --locked --git https://github.com/JrrrGent/fail-anything --tag v0.1.2
+cargo install fail-anything --locked
 ```
 
 From a local checkout, run `cargo install --path . --locked`.

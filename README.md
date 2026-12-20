@@ -3,6 +3,9 @@
 <p align="center">
   <a href="https://github.com/JrrrGent/fail-anything/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/JrrrGent/fail-anything?label=release"></a>
   <a href="https://github.com/JrrrGent/fail-anything/actions/workflows/ci.yml"><img alt="Tests" src="https://github.com/JrrrGent/fail-anything/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+  <a href="https://pypi.org/project/fail-anything/"><img alt="PyPI" src="https://img.shields.io/pypi/v/fail-anything"></a>
+  <a href="https://www.npmjs.com/package/fail-anything"><img alt="npm" src="https://img.shields.io/npm/v/fail-anything"></a>
+  <a href="https://crates.io/crates/fail-anything"><img alt="crates.io" src="https://img.shields.io/crates/v/fail-anything"></a>
   <a href="LICENSE"><img alt="Apache 2.0 license" src="https://img.shields.io/badge/license-Apache%202.0-34675c"></a>
   <a href="#install"><img alt="Windows and Linux x64" src="https://img.shields.io/badge/x64-Windows%20%C2%B7%20Linux-555"></a>
 </p>
@@ -20,15 +23,15 @@ In the [ledger demo](examples/ledger), the app catches the error and exits succe
 
 ## Install
 
-Download the [Windows ZIP](https://github.com/JrrrGent/fail-anything/releases/latest/download/fail-anything-windows-x86_64.zip) or [Linux tarball](https://github.com/JrrrGent/fail-anything/releases/latest/download/fail-anything-linux-x86_64.tar.gz). Extract it and put the executable on your PATH. Both archives include the demos.
-
-Or install the prebuilt CLI with pip in a virtual environment.
+Choose one command. pip and npm install the prebuilt CLI for Windows or Linux x86-64. Cargo builds it from source.
 
 ```sh
-python -m pip install --no-index -f https://github.com/JrrrGent/fail-anything/releases/expanded_assets/v0.1.2 fail-anything
+pip install fail-anything
+npm install -g fail-anything
+cargo install fail-anything --locked
 ```
 
-[More install options and system requirements](docs/install.md) · [npm package](https://github.com/JrrrGent/fail-anything/releases/latest/download/fail-anything.tgz) · [Checksums](https://github.com/JrrrGent/fail-anything/releases/latest/download/SHA256SUMS)
+For the CLI and demo files together, extract the [Windows ZIP](https://github.com/JrrrGent/fail-anything/releases/latest/download/fail-anything-windows-x86_64.zip) or [Linux tarball](https://github.com/JrrrGent/fail-anything/releases/latest/download/fail-anything-linux-x86_64.tar.gz) and put the executable on your PATH. [Install guide](docs/install.md) · [Checksums](https://github.com/JrrrGent/fail-anything/releases/latest/download/SHA256SUMS)
 
 ## Quick start
 

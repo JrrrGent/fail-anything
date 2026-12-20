@@ -10,9 +10,6 @@ import zipfile
 version = tomllib.loads(Path("Cargo.toml").read_text())["package"]["version"]
 if os.environ.get("GITHUB_REF_TYPE") == "tag" and os.environ["GITHUB_REF_NAME"] != "v" + version:
     raise SystemExit("Tag does not match Cargo.toml")
-for doc in ["README.md", "docs/install.md"]:
-    if "expanded_assets/v" + version not in Path(doc).read_text(encoding="utf-8"):
-        raise SystemExit(f"Update the pip release link in {doc}")
 
 windows = os.name == "nt"
 exe = "fail-anything.exe" if windows else "fail-anything"
