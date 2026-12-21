@@ -1,9 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="510" height="90" viewBox="0 0 510 90" role="img" aria-labelledby="name">
   <title id="name">Fail Anything</title>
   <rect x="1" y="1" width="508" height="88" rx="14" fill="#101922"/>
-  <g fill="#ff866c">
-    <path d="M27 21h49l-6 10H38v10H27zM27 48h11v21H27z"/>
-    <path d="M47 40h19l-6 10H41z" fill="#6de7c2"/>
+  <!-- Custom outlines keep the same spacing without a host font. -->
+  <g transform="translate(26 25)" stroke-linejoin="round" stroke-width="1">
+    <path fill="#ff866c" stroke="#ff866c" d="M0 0H34V8H9V16L0 19ZM0 24L9 21V40H0Z"/>
+    <path fill="#6de7c2" stroke="#6de7c2" d="M14 16H30L27 24H11Z"/>
+    <g fill="#f7f5ee" stroke="#f7f5ee" fill-rule="evenodd">
+      <path id="a" d="M29 40L43.5 0H54L68.5 40H59L56.3 31H41L38 40ZM43.4 23.5H53.7L48.6 8Z"/>
+      <path id="i" d="M73 0H95V7H88.5V33H95V40H73V33H79.5V7H73Z"/>
+      <path d="M102 0H111V32H130V40H102Z"/>
+      <use href="#a" x="124"/>
+      <path id="n" d="M198 40V0H207.5L223 25.5V0H231.5V40H222L206.5 14.5V40Z"/>
+      <path d="M236 0H246L254.5 16.8L263 0H273L259 25V40H250V25Z"/>
+      <path d="M276 0H308V8H296.5V40H287.5V8H276Z"/>
+      <path d="M314 0H323V15.5H337V0H346V40H337V23.5H323V40H314Z"/>
+      <use href="#i" x="280"/>
+      <use href="#n" x="184"/>
+      <path d="M457 2L455 9.5Q449 7 443 7Q431.5 7 431.5 20Q431.5 33 443 33Q446.5 33 449 32V24H441V17H458V38Q451 41 442 41Q422 41 422 20Q422 -1 443 -1Q451 -1 457 2Z"/>
+    </g>
   </g>
-  <text x="96" y="60" fill="#f3f6f9" font-family="DejaVu Sans Mono,Consolas,monospace" font-size="44" font-weight="700" letter-spacing="3">FAIL ANYTHING</text>
 </svg>

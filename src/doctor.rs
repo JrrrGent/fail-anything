@@ -1,5 +1,7 @@
 use crate::{
-    Action, Cli, find_program,
+    Action, Cli,
+    adapter::Adapter,
+    find_program,
     session::Session,
     workspace::{self, STORE},
 };
@@ -35,7 +37,20 @@ fn workspace_check(root: &Path) -> Result<String> {
     Ok(format!("read/write {}", root.display()))
 }
 
-fn python_probe() -> Result<String> {
+fn adapter_probe(adapter: Adapter) -> Result<String> {
+    let (program, flag, script) = match adapter {
+        Adapter::Node => (
+            "node",
+            "-e",
+            "require('node:fs').readFileSync('input'); console.log(process.features.typescript || 'off')",
+        ),
+        Adapter::Python => (
+            "python",
+            "-c",
+            "import sys; print(sys.implementation.name,*sys.version_info[:2]); open('input').read()",
+        ),
+        _ => anyhow::bail!("no runtime probe for {adapter:?}"),
+    };
     let dir = tempfile::tempdir()?;
     fs::write(dir.path().join("input"), "ok")?;
     let Action::Scan(opts) = Cli::try_parse_from([
@@ -44,15 +59,15 @@ fn python_probe() -> Result<String> {
         "--timeout-ms",
         "4000",
         "--",
-        "python",
-        "-c",
-        "import sys; print(sys.implementation.name,*sys.version_info[:2]); open('input').read()",
+        program,
+        flag,
+        script,
     ])?
     .action
     else {
         unreachable!()
     };
-    let scan = Session::start(dir.path(), opts, "scan", None)?;
+    let scan = Session::start(&workspace::Store::open(dir.path())?, opts, "scan", None)?;
     let version = scan.baseline.stdout.trim();
     ensure!(
         scan.stable
@@ -61,8 +76,14 @@ fn python_probe() -> Result<String> {
                 .observations
                 .iter()
                 .any(|s| s.op == "read" && s.target == "input"),
-        "adapter probe failed. Check Python sitecustomize and interpreter flags"
+        "adapter probe failed. Check runtime version and startup flags"
     );
+    if adapter == Adapter::Node {
+        return Ok(format!(
+            "{} / confirmed file tracing / native TypeScript {version}",
+            scan.baseline.runtime.context("missing Node version")?
+        ));
+    }
     let minor = version
         .strip_prefix("cpython 3 ")
         .and_then(|v| v.parse::<u8>().ok());
@@ -96,14 +117,17 @@ pub fn run(root: &Path, json: bool) -> Result<i32> {
     check(
         "Platform",
         true,
-        if cfg!(any(windows, target_os = "linux")) {
+        if cfg!(any(windows, target_os = "linux", target_os = "macos")) {
             Ok(format!(
                 "{} / {}",
                 platform,
-                if cfg!(target_arch = "x86_64") {
+                if cfg!(all(
+                    target_arch = "x86_64",
+                    any(windows, target_os = "linux")
+                )) {
                     "supported"
                 } else {
-                    "source build, untested architecture"
+                    "experimental platform"
                 }
             ))
         } else {
@@ -147,11 +171,14 @@ pub fn run(root: &Path, json: bool) -> Result<i32> {
             Ok(found.display().to_string())
         })(),
     );
-    let python = python_probe();
+    let python = adapter_probe(Adapter::Python);
     let traced = python.is_ok();
     check("Python adapter", false, python);
+    let node = adapter_probe(Adapter::Node);
+    let node_traced = node.is_ok();
+    check("Node.js adapter", false, node);
     for (name, program) in [
-        ("Node.js (process mode)", "node"),
+        ("tsx", "tsx"),
         ("Codex", "codex"),
         ("Claude Code", "claude"),
     ] {
@@ -164,11 +191,25 @@ pub fn run(root: &Path, json: bool) -> Result<i32> {
         );
     }
     let mut capabilities = vec![
-        "Process / missing input, omitted variable, deadlines, memory limit (experimental)",
+        "Process / missing input, omitted variable, deadlines",
         "State / JSON equality and offline schema",
+        "State / file changes, SQLite integrity and foreign keys, JSON invariants",
     ];
+    #[cfg(not(target_os = "macos"))]
+    capabilities.push("Process / memory limit (experimental)");
+    #[cfg(windows)]
+    capabilities.push("Sandbox / experimental AppContainer, no network capabilities, optional read-only project (requires accessible .exe)");
+    #[cfg(target_os = "linux")]
+    capabilities.push(if std::path::Path::new("/usr/bin/bwrap").is_file() {
+        "Sandbox / experimental bubblewrap found, requires user namespaces (not probed)"
+    } else {
+        "Sandbox / unavailable, install bubblewrap at /usr/bin/bwrap"
+    });
     if traced {
         capabilities.push("Python / file errors, partial and interrupted writes, replace, delay, loopback network, HTTP 503, environment, subprocess, assertions");
+    }
+    if node_traced {
+        capabilities.push("Node.js / file errors, partial and interrupted writes, rename, delay, loopback HTTP and fetch, environment, subprocess");
     }
     let ok = checks.iter().all(|c| !c.required || c.ok);
     let version = env!("CARGO_PKG_VERSION");

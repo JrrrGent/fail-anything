@@ -48,7 +48,7 @@ fn call(root: &Path, params: &Value, pinned: Option<&Session>) -> Result<String>
             } else {
                 None
             };
-            let session = Session::start(root, old.options.clone(), name, Some((old, id)))?;
+            let session = Session::start(&store, old.options.clone(), name, Some((old, id)))?;
             session.save(&store)?;
             Ok(serde_json::to_string(&session)?)
         }
@@ -80,8 +80,8 @@ pub fn serve(root: &Path, execute: bool) -> Result<()> {
             Ok(m) => {
                 let id = &m["id"];
                 let ok = |r: Value| json!({"jsonrpc":"2.0","id":id,"result":r});
-                match m["method"].as_str().unwrap() {
-                    "initialize" => {
+                match m["method"].as_str() {
+                    Some("initialize") => {
                         let requested = m["params"]["protocolVersion"].as_str().unwrap_or_default();
                         let version = match requested {
                             "2024-11-05" | "2025-03-26" | "2025-06-18" | "2025-11-25" => requested,
@@ -93,10 +93,10 @@ pub fn serve(root: &Path, execute: bool) -> Result<()> {
                             "serverInfo":{"name":"fail-anything","version":env!("CARGO_PKG_VERSION")}}),
                         )
                     }
-                    "ping" => ok(json!({})),
+                    Some("ping") => ok(json!({})),
                     _ if !initialized => error(id, -32600, "initialize first"),
-                    "tools/list" => ok(list(execute)),
-                    "tools/call" => {
+                    Some("tools/list") => ok(list(execute)),
+                    Some("tools/call") => {
                         let result = call(root, &m["params"], pinned.as_ref());
                         let failed = result.is_err();
                         let text = result.unwrap_or_else(|e| format!("{e:#}"));

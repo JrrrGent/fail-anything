@@ -4,7 +4,7 @@
 
 Run `fail-anything doctor` inside a project or pass `--cwd PATH`. The command checks its version and build target, tests directory access with disposable files and looks for the CLI and optional tools on PATH. It doesn't contact registries or install anything. A different PATH entry may be an npm launcher or an older installation. Compare `--version` with the executable path in the report.
 
-The Python check launches a small temporary workload and looks for a traced file read. This requires CPython 3.11–3.15 with its standard library and startup hooks. The runner tries `python3` if `python` is absent. Node.js, Codex and Claude Code are detected by executable lookup only. Their presence says nothing about account access. Install the dependencies of your own workload separately. Run `scan` to catch missing imports before a suite.
+The Python check launches a small temporary workload and looks for a traced file read. This requires CPython 3.11–3.15 with its standard library and startup hooks. The runner tries `python3` if `python` is absent. Doctor also probes a real Node.js file read and shows the runtime's native TypeScript setting. The optional tsx, Codex and Claude Code checks look on PATH. Their presence says nothing about account access. Install the dependencies of your own workload separately. Run `scan` to catch missing imports before a suite.
 
 `doctor --json` exposes the same checks with separate `required` and `ok` fields. Missing optional software does not change the exit status. A failed required check returns 2.
 

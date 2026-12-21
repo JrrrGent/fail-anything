@@ -1,10 +1,12 @@
+use crate::adapter::Journal;
 use crate::checks::{Assertion, Checks};
+use crate::isolation::Sandbox;
 use crate::plan::{Fault, Kind, Options, Site};
-use crate::process;
-use crate::workspace::{self, Snapshot, file_inside};
+use crate::workspace::{Snapshot, file_inside};
 use anyhow::{Context, Result, ensure};
+use hmac::{Hmac, Mac};
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
+use sha2::Sha256;
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
@@ -22,6 +24,10 @@ pub enum Delivery {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Run {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub isolation: Option<crate::isolation::Evidence>,
+    #[serde(default)]
+    pub state: crate::state::State,
     pub exit_code: Option<i32>,
     pub signal: Option<i32>,
     pub timed_out: bool,
@@ -33,6 +39,8 @@ pub struct Run {
     pub exceptions: Vec<String>,
     pub json_errors: BTreeMap<String, String>,
     pub json_sha256: BTreeMap<String, String>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub json_text: BTreeMap<String, String>,
     #[serde(default)]
     pub json_value_sha256: BTreeMap<String, String>,
     #[serde(default)]
@@ -40,7 +48,7 @@ pub struct Run {
     #[serde(default)]
     pub runtime: Option<String>,
     #[serde(default)]
-    pub environment_sha256: String,
+    pub environment_hmac_sha256: String,
     pub adapter_ready: bool,
     pub delivery: Delivery,
     pub trace_overflow: bool,
@@ -54,6 +62,7 @@ impl Run {
             && !self.timed_out
             && self.exceptions.is_empty()
             && self.json_errors.is_empty()
+            && self.state.clean()
             && matches!(self.assertion, None | Some(Assertion::Passed))
             && self.adapter_ready
     }
@@ -74,44 +83,6 @@ impl Run {
                 )
             })
     }
-}
-
-#[derive(Deserialize)]
-struct Event {
-    event: String,
-    site: Option<Site>,
-    fault: Option<Fault>,
-    detail: Option<String>,
-}
-
-fn read_trace(journal: &Path, fault: Option<&Fault>, run: &mut Run) -> Result<()> {
-    for line in workspace::read_bounded(journal, 8 * 1024 * 1024)?.split(|&b| b == b'\n') {
-        if line.is_empty() {
-            continue;
-        }
-        let item: Event = serde_json::from_slice(line).context("incomplete adapter journal")?;
-        match item.event.as_str() {
-            "ready" => {
-                run.adapter_ready = true;
-                run.runtime = item.detail;
-            }
-            "observed" if fault.is_none() => run
-                .observations
-                .push(item.site.context("missing operation")?),
-            "injected" if fault.is_some() && item.fault.as_ref() == fault => {
-                run.delivery = Delivery::Injected
-            }
-            "delay_started" if fault.is_some() && item.fault.as_ref() == fault => {
-                run.delivery = Delivery::DelayStarted
-            }
-            "overflow" => run.trace_overflow = true,
-            "uncaught" => run
-                .exceptions
-                .push(item.detail.context("missing exception type")?),
-            _ => (),
-        }
-    }
-    Ok(())
 }
 
 pub fn prepare_command(
@@ -139,7 +110,24 @@ pub fn prepare_command(
     } else {
         program
     };
-    let mut cmd = Command::new(program);
+    let mut cmd = if matches!(args[0].as_str(), "tsx" | "npm" | "node" | "nodejs") {
+        let name = &args[0];
+        let local_tsx = (name == "tsx")
+            .then(|| file_inside(work, "node_modules/tsx/dist/cli.mjs").ok())
+            .flatten();
+        if let Some(script) = local_tsx {
+            let mut node =
+                Command::new(crate::find_program("node").context("tsx requires Node.js on PATH")?);
+            node.arg(script);
+            node
+        } else {
+            Command::new(crate::find_program(name).with_context(|| {
+                format!("{name} not found. Install {name} on PATH and run fail-anything doctor")
+            })?)
+        }
+    } else {
+        Command::new(program)
+    };
     cmd.args(&args[1..]).current_dir(work).env_clear();
     for key in [
         "PATH",
@@ -192,6 +180,7 @@ pub enum Phase<'a> {
 
 pub fn execute(
     snapshot: &Snapshot,
+    environment_key: &[u8; 32],
     opts: &Options,
     checks: &Checks,
     phase: Phase<'_>,
@@ -208,16 +197,17 @@ pub fn execute(
     let mut cmd = prepare_command(&opts.command, &opts.env, &work, &home)?;
     // Fingerprint the effective inherited environment before applying faults.
     // Temporary paths vary on every run and must not enter this digest.
-    let mut hash = Sha256::new();
+    let mut hash = Hmac::<Sha256>::new_from_slice(environment_key)
+        .map_err(|_| anyhow::anyhow!("invalid environment key"))?;
     for (name, value) in cmd.get_envs() {
         if let Some(value) = value
             && value != work
             && value != home
         {
             hash.update(name.as_encoded_bytes());
-            hash.update([0]);
+            hash.update(&[0]);
             hash.update(value.as_encoded_bytes());
-            hash.update([0]);
+            hash.update(&[0]);
         }
     }
     let mut memory = None;
@@ -248,28 +238,12 @@ pub fn execute(
         }
     }
 
-    let journal = dir.path().join("events.jsonl");
-    if opts.python() {
-        let adapter = dir.path().join("instrumentation");
-        fs::create_dir(&adapter)?;
-        fs::write(
-            adapter.join("sitecustomize.py"),
-            include_str!("../adapters/sitecustomize.py"),
-        )?;
-        fs::write(&journal, [])?;
-        cmd.env("PYTHONPATH", adapter)
-            .env("FAIL_ANYTHING_JOURNAL", &journal)
-            .env("FAIL_ANYTHING_KEYS", serde_json::to_string(&opts.env)?)
-            .env(
-                "FAIL_ANYTHING_FAULT",
-                match fault {
-                    Some(f) => serde_json::to_string(f)?,
-                    None if matches!(phase, Phase::Control) => r#"{"control":true}"#.into(),
-                    None => "{}".into(),
-                },
-            );
+    let journal = Journal::attach(&mut cmd, dir.path(), opts, &phase)?;
+    if !opts.isolation.inactive() {
+        checks.stage(dir.path())?;
     }
-    let out = process::run(&mut cmd, opts.timeout_ms, memory)
+    let sandbox = Sandbox::prepare(dir.path(), &opts.isolation)?;
+    let out = sandbox.run(&mut cmd, opts.timeout_ms, memory)
         .with_context(|| format!("could not execute {:?}. Check PATH and execute permissions or supply an absolute executable path", opts.command[0]))?;
     #[cfg(unix)]
     let signal = std::os::unix::process::ExitStatusExt::signal(&out.status);
@@ -278,6 +252,8 @@ pub fn execute(
     // Normalize only the random directory assigned to this execution.
     let normalize = |s: String| s.replace(dir.path().to_string_lossy().as_ref(), "<temp>");
     let mut run = Run {
+        isolation: sandbox.evidence,
+        state: crate::state::State::capture(&work, opts),
         exit_code: out.status.code(),
         signal,
         timed_out: out.timeout,
@@ -289,18 +265,19 @@ pub fn execute(
         exceptions: vec![],
         json_errors: BTreeMap::new(),
         json_sha256: BTreeMap::new(),
+        json_text: BTreeMap::new(),
         json_value_sha256: BTreeMap::new(),
         assertion: None,
         runtime: None,
-        environment_sha256: format!("{:x}", hash.finalize()),
-        adapter_ready: !opts.python(),
+        environment_hmac_sha256: format!("{:x}", hash.finalize().into_bytes()),
+        adapter_ready: journal.is_none(),
         delivery,
         observations: vec![],
         trace_overflow: false,
     };
-    if opts.python() {
-        read_trace(&journal, fault, &mut run)?;
+    if let Some(journal) = journal {
+        journal.collect(fault, &mut run)?;
     }
-    checks.evaluate(&work, &home, opts, &mut run)?;
+    checks.evaluate(&work, &home, opts, &mut run, &sandbox)?;
     Ok(run)
 }

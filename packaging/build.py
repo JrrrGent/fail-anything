@@ -6,6 +6,7 @@ import subprocess
 import tempfile
 import tomllib
 import zipfile
+from targets import NATIVE
 
 version = tomllib.loads(Path("Cargo.toml").read_text())["package"]["version"]
 if os.environ.get("GITHUB_REF_TYPE") == "tag" and os.environ["GITHUB_REF_NAME"] != "v" + version:
@@ -13,11 +14,10 @@ if os.environ.get("GITHUB_REF_TYPE") == "tag" and os.environ["GITHUB_REF_NAME"] 
 
 windows = os.name == "nt"
 exe = "fail-anything.exe" if windows else "fail-anything"
-platform = "windows" if windows else "linux"
 dist = Path("dist")
 dist.mkdir(exist_ok=True)
 subprocess.run(["maturin", "build", "--release", "--locked", "--out", str(dist),
-                *([] if windows else ["--compatibility", "linux"])], check=True)
+                *(["--compatibility", "linux"] if NATIVE.startswith("linux-") else [])], check=True)
 
 # The binary in the wheel must be the same build that goes in the archive.
 wheel, = dist.glob(f"fail_anything-{version}-*.whl")
@@ -39,5 +39,5 @@ with tempfile.TemporaryDirectory() as work:
     for name in ["README.md", "LICENSE", "NOTICE", "THIRD_PARTY_LICENSES.txt"]:
         shutil.copyfile(name, package / name)
     shutil.copy(Path("target/release", exe), package / exe)
-    shutil.make_archive(str(dist / f"fail-anything-{platform}-x86_64"),
+    shutil.make_archive(str(dist / f"fail-anything-{NATIVE}"),
                         "zip" if windows else "gztar", package)

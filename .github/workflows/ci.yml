@@ -9,6 +9,21 @@ permissions:
   contents: read
 
 jobs:
+  msrv:
+    name: Rust 1.89.0 / minimum supported version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.14'
+      - run: rustup toolchain install 1.89.0 --profile minimal
+      - run: cargo +1.89.0 test --locked --all-targets -- --test-threads=3
+      - run: python -m unittest discover -s benchmarks
+
   test:
     name: ${{ matrix.os }} / Python ${{ matrix.python }}
     strategy:
@@ -16,6 +31,10 @@ jobs:
       matrix:
         os: [ubuntu-24.04, windows-latest]
         python: ['3.11', '3.14', '3.15']
+        include:
+          - {os: ubuntu-24.04-arm, python: '3.14'}
+          - {os: macos-15, python: '3.14'}
+          - {os: macos-15-intel, python: '3.14'}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -26,9 +45,49 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: rustup toolchain install stable --profile minimal --component rustfmt,clippy
+      - name: Exercise Node 22 and 24 with native TypeScript and tsx
+        if: (matrix.os == 'ubuntu-24.04' || matrix.os == 'windows-latest') && matrix.python != '3.15'
+        shell: pwsh
+        env:
+          NODE_MAJOR: ${{ matrix.python == '3.11' && '22' || '24' }}
+        run: |
+          $platform = if ($IsWindows) { 'win' } else { 'linux' }
+          $tools = Join-Path $env:RUNNER_TEMP 'node-adapter'
+          $runtime = "node-$platform-x64"
+          npm install --prefix $tools --no-save --ignore-scripts --no-audit --no-fund "$runtime@$env:NODE_MAJOR" tsx@4.23.16
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Join-Path $tools "node_modules/$runtime/bin" >> $env:GITHUB_PATH
+          Join-Path $tools 'node_modules/.bin' >> $env:GITHUB_PATH
+          'FA_REQUIRE_TSX=1' >> $env:GITHUB_ENV
+          "FA_NODE_MAJOR=$env:NODE_MAJOR" >> $env:GITHUB_ENV
       - run: cargo +stable fmt --check
       - run: cargo +stable clippy --locked --all-targets -- -D warnings
       - run: cargo +stable test --locked -- --test-threads=3
+      - name: Record a known checkout failure for the reporting smoke test
+        if: matrix.os == 'ubuntu-24.04' && matrix.python == '3.14'
+        shell: bash
+        run: |
+          status=0
+          target/debug/fail-anything test --cwd examples/checkout -- python checkout.py || status=$?
+          test "$status" -eq 1
+      - name: Export the fixture reports and summarize the expected failure
+        if: matrix.os == 'ubuntu-24.04' && matrix.python == '3.14'
+        uses: ./
+        with:
+          binary: target/debug/fail-anything
+          directory: examples/checkout
+      - name: Validate report artifacts
+        if: matrix.os == 'ubuntu-24.04' && matrix.python == '3.14'
+        shell: bash
+        run: |
+          python - <<'PY'
+          import pathlib, xml.etree.ElementTree as ET
+          folder = pathlib.Path("examples/checkout/.fail-anything")
+          xml = ET.parse(folder / "junit.xml").getroot()
+          assert xml.get("failures") == "1"
+          assert "foreign key violation" in xml.findtext("testcase/failure")
+          assert "foreign key violation" in (folder / "report.html").read_text(encoding="utf-8")
+          PY
       - name: Build and test archive and wheel
         if: matrix.python == '3.14'
         shell: bash
@@ -43,15 +102,16 @@ jobs:
           fail-anything demo
           python packaging/smoke.py
           fail-anything scan --cwd examples/ledger -- python ledger.py
+          fail-anything scan --cwd examples/node -- node ledger.js
       - if: matrix.python == '3.14'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: fail-anything-${{ runner.os }}
+          name: fail-anything-${{ matrix.os }}
           path: dist/*
           if-no-files-found: error
 
   bundle:
-    needs: test
+    needs: [test, msrv]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -62,22 +122,38 @@ jobs:
           pattern: fail-anything-*
           merge-multiple: true
           path: dist
-      - name: Build and test npm package offline
+      - name: Build offline npm package
         run: |
           python3 packaging/npm/build.py
-          npm install --prefix "$RUNNER_TEMP/smoke" --offline --ignore-scripts ./dist/fail-anything.tgz
-          "$RUNNER_TEMP/smoke/node_modules/.bin/fail-anything" --version
-          "$RUNNER_TEMP/smoke/node_modules/.bin/fail-anything" demo
-          "$RUNNER_TEMP/smoke/node_modules/.bin/fail-anything" scan --cwd examples/ledger -- python3 ledger.py
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: fail-anything-npm
           path: dist/fail-anything.tgz
           if-no-files-found: error
 
+  npm-smoke:
+    needs: bundle
+    strategy:
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, windows-latest, macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.14'
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: fail-anything-npm
+      - run: npm install --prefix smoke --offline --ignore-scripts --no-audit --no-fund ./fail-anything.tgz
+      - shell: bash
+        run: |
+          smoke/node_modules/.bin/fail-anything --version
+          smoke/node_modules/.bin/fail-anything demo
+          smoke/node_modules/.bin/fail-anything scan --cwd smoke/node_modules/@jrrrgent/fail-anything/examples/ledger -- python ledger.py
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: bundle
+    needs: npm-smoke
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -92,9 +168,27 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          files=(fail-anything-windows-x86_64.zip fail-anything-linux-x86_64.tar.gz fail_anything-*.whl fail-anything.tgz)
+          wheels=(fail_anything-*.whl)
+          test "${#wheels[@]}" -eq 5
+          files=(fail-anything-windows-x86_64.zip fail-anything-{linux,macos}-{x86_64,aarch64}.tar.gz "${wheels[@]}" fail-anything.tgz)
           sha256sum "${files[@]}" > SHA256SUMS
-          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Fail Anything $GITHUB_REF_NAME" --generate-notes --notes "Run \`fail-anything doctor\` to check your setup and \`fail-anything demo\` to reproduce a failure and verify recovery. Launch \`fail-anything\` for the keyboard menu. Includes Windows and Linux x86-64 builds, Python wheels and an npm bundle. [Installation guide](https://github.com/$GH_REPO/blob/$GITHUB_REF_NAME/docs/install.md) · [Measured results](https://github.com/$GH_REPO/blob/$GITHUB_REF_NAME/docs/benchmarks.md)" "${files[@]}" SHA256SUMS
+          base="https://github.com/$GH_REPO/blob/$GITHUB_REF_NAME/docs"
+          cat > notes.md <<EOF
+          <img src="https://raw.githubusercontent.com/$GH_REPO/$GITHUB_REF_NAME/docs/assets/wordmark.png" width="446" alt="Fail Anything">
+
+          Run \`fail-anything doctor\` to check your setup and \`fail-anything demo\` to reproduce a failure and verify recovery.
+
+          - Trace [JavaScript and TypeScript]($base/node.md) with the experimental Node adapter.
+          - Repeat faults and [check file contents, JSON rules and SQLite integrity]($base/verification.md).
+          - Export [offline HTML, JUnit and GitHub Actions summaries]($base/reporting.md).
+          - Try [opt-in isolation]($base/isolation.md) on Windows and Linux. Linux enforcement still needs native validation.
+          - Install native builds for Windows x64 or for macOS and glibc Linux on x64 and ARM64.
+
+          **Upgrading from 0.3.0?** Start a fresh test suite before verifying a repair. Earlier reports lack the new environment evidence.
+
+          [Installation guide]($base/install.md) · [Measured results]($base/benchmarks.md)
+          EOF
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Fail Anything $GITHUB_REF_NAME" --generate-notes --notes-file notes.md "${files[@]}"
       - name: Publish the same npm bundle to GitHub Packages
         env:
           NODE_AUTH_TOKEN: ${{ github.token }}

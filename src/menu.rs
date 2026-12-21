@@ -79,7 +79,7 @@ fn action(term: &Term, index: usize) -> Result<Option<Action>> {
             args.extend(split(&command)?);
             Cli::try_parse_from(args)?.action
         }
-        1 => Action::Report,
+        1 => Action::Report(Default::default()),
         2 => {
             let session = Session::read(&Store::open(Path::new("."))?)?;
             let failed = session

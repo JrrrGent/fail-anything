@@ -1,13 +1,18 @@
+mod adapter;
 mod checks;
+mod config;
 mod demo;
 mod doctor;
 mod execution;
+mod export;
+mod isolation;
 mod mcp;
 mod menu;
 mod plan;
 mod process;
 mod report;
 mod session;
+mod state;
 mod workspace;
 
 use anyhow::{Context, Result, ensure};
@@ -23,7 +28,7 @@ use workspace::Store;
 #[command(
     version,
     about = "Discover how a command behaves under controlled failures",
-    after_help = "Try: fail-anything test -- python app.py\nUse trusted commands and disposable data. Copies are not OS sandboxes."
+    after_help = "Try: fail-anything test -- python app.py\n     fail-anything test -- node app.js\nUse trusted commands and disposable data. Copies are not OS sandboxes."
 )]
 struct Cli {
     #[command(subcommand)]
@@ -49,10 +54,10 @@ enum Action {
     DemoWorker,
     /// Observe a clean run and list eligible experiments
     Scan(plan::Options),
-    /// Run one fresh copy per fault and save the evidence
+    /// Run each fault trial in a fresh copy and save the evidence
     Test(plan::Options),
-    /// Read the last test and its evidence
-    Report,
+    /// Read saved evidence or export an offline HTML or JUnit report
+    Report(export::Options),
     /// Rerun a saved fault against the current source
     Replay { id: usize },
     /// Rerun the saved suite and compare normal behavior
@@ -143,18 +148,25 @@ fn run(cli: Cli) -> Result<i32> {
     }
 
     let store = Store::open(&root).context("cannot open .fail-anything here. Check permissions or choose a writable project with --cwd")?;
-    let reading = matches!(cli.action, Action::Report);
+    if let Action::Report(options) = &cli.action {
+        return export::report(&store, options, &cli);
+    }
     let session = match cli.action {
-        Action::Scan(opts) => Session::start(&root, opts, "scan", None)?,
-        Action::Test(opts) => Session::start(&root, opts, "test", None)?,
-        Action::Report => Session::read(&store)?,
+        Action::Scan(opts) => Session::start(&store, opts, "scan", None)?,
+        Action::Test(opts) => Session::start(&store, opts, "test", None)?,
+        Action::Report(_) => unreachable!(),
         Action::Replay { id } => {
             let old = Session::read(&store)?;
-            Session::start(&root, old.options.clone(), "replay", Some((&old, Some(id))))?
+            Session::start(
+                &store,
+                old.options.clone(),
+                "replay",
+                Some((&old, Some(id))),
+            )?
         }
         Action::Verify => {
             let old = Session::read(&store)?;
-            Session::start(&root, old.options.clone(), "verify", Some((&old, None)))?
+            Session::start(&store, old.options.clone(), "verify", Some((&old, None)))?
         }
         Action::Fix { agent, launch } => {
             let old = Session::read(&store)?;
@@ -195,19 +207,13 @@ fn run(cli: Cli) -> Result<i32> {
         }
         Action::Mcp { .. } | Action::Doctor | Action::Demo | Action::DemoWorker => unreachable!(),
     };
-    if !reading {
-        session.save(&store)?;
-    }
+    session.save(&store)?;
     if cli.json {
         println!("{}", serde_json::to_string_pretty(&session)?);
     } else {
         print!("{}", report::render(&session, cli.verbose, &cli.cwd));
     }
-    Ok(if reading {
-        0
-    } else {
-        session.summary.exit_code
-    })
+    Ok(session.summary.exit_code)
 }
 
 fn main() -> ExitCode {

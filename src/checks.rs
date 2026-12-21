@@ -1,6 +1,6 @@
 use crate::execution::{Run, prepare_command};
+use crate::isolation::Sandbox;
 use crate::plan::Options;
-use crate::process;
 use crate::workspace::{Snapshot, file_inside, read_bounded};
 use anyhow::{Context, Result, bail, ensure};
 use serde::{Deserialize, Serialize, de};
@@ -92,6 +92,9 @@ impl Checks {
         for name in &opts.check_json {
             outputs.entry(name.clone()).or_default();
         }
+        for rule in &opts.verification.invariants {
+            outputs.entry(rule.file.clone()).or_default();
+        }
         for mapping in &opts.schema {
             let (name, path) = mapping.split_once('=').context("expected OUTPUT=SCHEMA")?;
             let bytes = read_bounded(&source.file(path)?, LIMIT)?;
@@ -101,6 +104,10 @@ impl Checks {
             outputs.entry(name.into()).or_default().push(validator);
             hashes.insert(path.to_string(), digest(&bytes));
         }
+        ensure!(
+            !opts.verification.capture_json || !outputs.is_empty(),
+            "--capture-json requires --check-json, --schema or a JSON invariant"
+        );
         let script = if let Some(name) = &opts.assertion {
             let path = source
                 .file(name)
@@ -119,12 +126,52 @@ impl Checks {
         })
     }
 
-    pub fn evaluate(&self, work: &Path, home: &Path, opts: &Options, run: &mut Run) -> Result<()> {
+    // Stage a separate copy before granting access to the disposable tree.
+    pub fn stage(&self, root: &Path) -> Result<()> {
+        if let Some(source) = &self.script {
+            let script = root.join("assertion.py");
+            std::fs::copy(source, &script)?;
+        }
+        Ok(())
+    }
+
+    pub fn evaluate(
+        &self,
+        work: &Path,
+        home: &Path,
+        opts: &Options,
+        run: &mut Run,
+        sandbox: &Sandbox,
+    ) -> Result<()> {
+        let mut budget = 16 * 1024;
         for (name, validators) in &self.outputs {
             let check = (|| -> Result<()> {
                 let bytes = read_bounded(&file_inside(work, name)?, LIMIT)?;
                 run.json_sha256.insert(name.clone(), digest(&bytes));
+                // Capture only on explicit request. Preserve the exact bytes
+                // of a truncated write even when JSON parsing fails.
+                if opts.verification.capture_json
+                    && bytes.len() <= 4096
+                    && bytes.len() <= budget
+                    && let Ok(text) = std::str::from_utf8(&bytes)
+                {
+                    budget -= bytes.len();
+                    run.json_text.insert(name.clone(), text.to_owned());
+                }
                 let value = parse(&bytes)?;
+                for rule in opts
+                    .verification
+                    .invariants
+                    .iter()
+                    .filter(|r| r.file == *name)
+                {
+                    if !rule.holds(&value) {
+                        run.state.violations.push(format!(
+                            "JSON invariant failed for {name} at {:?}",
+                            rule.pointer
+                        ));
+                    }
+                }
                 // serde_json's default BTreeMap orders keys recursively. With
                 // arbitrary_precision, large numbers never round through f64.
                 run.json_value_sha256
@@ -149,15 +196,20 @@ impl Checks {
             // A normal return must be observed. sys.exit(0), os._exit(0),
             // an import failure or a checker crash must never count as a pass.
             let python = ["python".to_owned()];
-            let interpreter = if opts.python() {
+            let interpreter = if opts.runtime() == crate::adapter::Adapter::Python {
                 &opts.command[..1]
             } else {
                 &python
             };
             let mut cmd = prepare_command(interpreter, &[], work, home)?;
             cmd.args(["-I", "-B", "-c", include_str!("../adapters/assertion.py")])
-                .arg(script);
-            let out = process::run(&mut cmd, opts.timeout_ms, None)
+                .arg(if sandbox.evidence.is_some() {
+                    home.with_file_name("assertion.py")
+                } else {
+                    script.clone()
+                });
+            let out = sandbox
+                .run(&mut cmd, opts.timeout_ms, None)
                 .context("running Python assertion")?;
             run.assertion = Some(if out.timeout {
                 Assertion::Timeout

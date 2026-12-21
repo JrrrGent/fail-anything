@@ -6,6 +6,8 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 const LIMIT: usize = 16 * 1024;
+#[cfg(windows)]
+pub mod appcontainer;
 
 pub struct Output {
     pub status: ExitStatus,
@@ -69,6 +71,18 @@ pub fn run(cmd: &mut Command, timeout_ms: u64, memory_mb: Option<u64>) -> Result
         thread::sleep(Duration::from_millis(5));
     };
     drop(group);
+    finish(start, status, timeout, stdout, stderr)
+}
+
+type Capture = Receiver<io::Result<(String, bool, bool)>>;
+
+fn finish(
+    start: Instant,
+    status: ExitStatus,
+    timeout: bool,
+    stdout: Capture,
+    stderr: Capture,
+) -> Result<Output> {
     let elapsed = start.elapsed().as_millis() as u64;
     let (stdout, a, lossy_out) = stdout
         .recv_timeout(Duration::from_secs(2))
@@ -94,10 +108,19 @@ mod platform {
     use std::process::Child;
 
     pub struct Group(i32);
+    fn signal_target(child: i32, parent_group: i32) -> io::Result<i32> {
+        if child <= 1 || child == parent_group {
+            return Err(io::Error::other("invalid child process group"));
+        }
+        Ok(-child)
+    }
+
     impl Group {
         pub fn stop(&self) -> io::Result<()> {
-            // The child is group leader. Never address the calling process group.
-            if unsafe { libc::kill(-self.0, libc::SIGKILL) } == -1 {
+            // SAFETY: getpgrp takes no pointers. Only target the process
+            // group created for this child, excluding special PID values.
+            let target = signal_target(self.0, unsafe { libc::getpgrp() })?;
+            if unsafe { libc::kill(target, libc::SIGKILL) } == -1 {
                 let err = io::Error::last_os_error();
                 if err.raw_os_error() != Some(libc::ESRCH) {
                     return Err(err);
@@ -120,7 +143,8 @@ mod platform {
                 rlim_cur: limit,
                 rlim_max: limit,
             };
-            // Only async-signal-safe work between fork and exec.
+            // SAFETY: limits is a value captured before fork. The callback
+            // only calls setrlimit and retrieves errno, without allocating.
             unsafe {
                 cmd.pre_exec(move || {
                     if libc::setrlimit(libc::RLIMIT_AS, &limits) != 0 {
@@ -133,6 +157,14 @@ mod platform {
         let child = cmd.spawn()?;
         let group = Group(child.id() as i32);
         Ok((child, group))
+    }
+
+    #[test]
+    fn refuses_special_and_parent_group_ids() {
+        for id in [i32::MIN, -1, 0, 1, 123] {
+            assert!(signal_target(id, 123).is_err());
+        }
+        assert_eq!(signal_target(456, 123).unwrap(), -456);
     }
 }
 
@@ -151,13 +183,13 @@ mod platform {
     };
 
     // KILL_ON_JOB_CLOSE also cleans up descendants on parent termination.
-    pub struct Group(OwnedHandle);
+    pub struct Group(pub(super) OwnedHandle);
     impl Group {
         pub fn stop(&self) -> io::Result<()> {
             check(unsafe { TerminateJobObject(self.0.as_raw_handle(), 124) })
         }
     }
-    fn check(ok: i32) -> io::Result<()> {
+    pub(super) fn check(ok: i32) -> io::Result<()> {
         if ok == 0 {
             Err(io::Error::last_os_error())
         } else {
@@ -167,7 +199,9 @@ mod platform {
 
     fn resume(pid: u32) -> io::Result<()> {
         // std::process doesn't expose the primary thread handle on stable Rust.
-        // A newly created suspended process has one initial thread.
+        // SAFETY: A newly created suspended process has one initial thread.
+        // Initialize dwSize before enumeration, own both validated handles
+        // exactly once and check the owner again before resuming the thread.
         unsafe {
             let raw = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
             if raw == INVALID_HANDLE_VALUE {
@@ -203,9 +237,8 @@ mod platform {
         }
     }
 
-    pub fn spawn(cmd: &mut Command, memory: Option<u64>) -> io::Result<(Child, Group)> {
-        // Assign before user code can spawn grandchildren. Every raw handle is
-        // checked before transferring ownership to OwnedHandle.
+    pub(super) fn create_job(memory: Option<u64>) -> io::Result<Group> {
+        // SAFETY: The handle is checked before transferring ownership to OwnedHandle.
         unsafe {
             let raw = CreateJobObjectW(null(), null());
             if raw.is_null() {
@@ -224,11 +257,19 @@ mod platform {
                 (&raw mut limits).cast(),
                 size_of_val(&limits) as u32,
             ))?;
+            Ok(Group(job))
+        }
+    }
+
+    pub fn spawn(cmd: &mut Command, memory: Option<u64>) -> io::Result<(Child, Group)> {
+        let group = create_job(memory)?;
+        // SAFETY: Assign the suspended process before user code can spawn descendants.
+        unsafe {
             let mut child = cmd
                 .creation_flags(CREATE_SUSPENDED | CREATE_NO_WINDOW)
                 .spawn()?;
             if let Err(e) = check(AssignProcessToJobObject(
-                job.as_raw_handle(),
+                group.0.as_raw_handle(),
                 child.as_raw_handle(),
             ))
             .and_then(|_| resume(child.id()))
@@ -237,7 +278,50 @@ mod platform {
                 let _ = child.wait();
                 return Err(e);
             }
-            Ok((child, Group(job)))
+            Ok((child, group))
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn bounded_drain_retains_tail_and_marks_invalid_utf8() {
+        let mut bytes = vec![b'a'; LIMIT + 20];
+        bytes.extend([0xff, b'z']);
+        let (text, truncated, lossy) = drain(io::Cursor::new(bytes)).recv().unwrap().unwrap();
+        assert!(truncated && lossy);
+        assert!(text.ends_with("\u{fffd}z"));
+    }
+
+    #[test]
+    fn platform_launch_resumes_and_stops_a_real_child() {
+        // Re-enter this one test as a child, without an external interpreter.
+        if let Ok(mode) = std::env::var("FA_TEST_PROCESS_MODE") {
+            if mode == "wait" {
+                thread::sleep(Duration::from_secs(30));
+            }
+            return;
+        }
+        let mut cmd = Command::new(std::env::current_exe().unwrap());
+        cmd.env("FA_TEST_PROCESS_MODE", "exit");
+        cmd.args([
+            "--exact",
+            "process::tests::platform_launch_resumes_and_stops_a_real_child",
+        ]);
+        let normal = run(&mut cmd, 5000, None).unwrap();
+        assert!(normal.status.success() && normal.stdout.contains("1 passed"));
+        cmd.env("FA_TEST_PROCESS_MODE", "wait");
+        let stopped = run(&mut cmd, 250, None).unwrap();
+        assert!(stopped.timeout && !stopped.status.success());
+    }
+    #[test]
+    fn invalid_memory_is_rejected_before_spawn() {
+        let mut missing = Command::new("fail-anything-no-such-program");
+        for mb in [0, 7, 65537, u64::MAX] {
+            let error = run(&mut missing, 500, Some(mb)).err().unwrap();
+            assert!(error.to_string().contains("memory must"));
         }
     }
 }

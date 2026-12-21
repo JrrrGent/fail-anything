@@ -6,9 +6,10 @@ import shutil
 import subprocess
 import tempfile
 import tomllib
+from targets import NATIVE
 
 version = tomllib.loads(Path("Cargo.toml").read_text())["package"]["version"]
-archive = "windows-x86_64.zip" if os.name == "nt" else "linux-x86_64.tar.gz"
+archive = NATIVE + (".zip" if os.name == "nt" else ".tar.gz")
 with tempfile.TemporaryDirectory() as tmp:
     root = Path(tmp)
     install = root / "install with spaces"

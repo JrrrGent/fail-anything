@@ -1,4 +1,4 @@
-"""Combine the two tested archives into a self-contained npm package."""
+"""Combine the tested native archives into one offline npm package."""
 import json
 from pathlib import Path
 import shutil
@@ -16,10 +16,14 @@ with tempfile.TemporaryDirectory() as work:
     with zipfile.ZipFile(dist / "fail-anything-windows-x86_64.zip") as archive:
         archive.extractall(package)
     (package / "fail-anything.exe").rename(binaries / "fail-anything.exe")
-    with tarfile.open(dist / "fail-anything-linux-x86_64.tar.gz") as archive:
-        linux = binaries / "fail-anything"
-        linux.write_bytes(archive.extractfile("./fail-anything").read())
-        linux.chmod(0o755)
+    for target, name in [
+        ("linux-x86_64", "linux-x64"), ("linux-aarch64", "linux-arm64"),
+        ("macos-x86_64", "darwin-x64"), ("macos-aarch64", "darwin-arm64"),
+    ]:
+        with tarfile.open(dist / f"fail-anything-{target}.tar.gz") as archive:
+            program = binaries / f"fail-anything-{name}"
+            program.write_bytes(archive.extractfile("./fail-anything").read())
+            program.chmod(0o755)
     here = Path(__file__).parent
     shutil.copy(here / "cli.cjs", package)
     (package / "cli.cjs").chmod(0o755)

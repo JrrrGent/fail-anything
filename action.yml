@@ -1,0 +1,25 @@
+name: Fail Anything reports
+description: Export saved Fail Anything evidence and write a job summary
+inputs:
+  directory:
+    description: Project directory with a saved suite
+    default: .
+  binary:
+    description: Path or command name of the installed Fail Anything CLI
+    default: fail-anything
+  source:
+    description: Saved result to export (test, verify, replay or baseline-error)
+    default: test
+runs:
+  using: composite
+  steps:
+    - name: Generate the HTML, JUnit and GitHub reports
+      shell: bash
+      env:
+        FA_BINARY: ${{ inputs.binary }}
+        FA_DIRECTORY: ${{ inputs.directory }}
+        FA_SOURCE: ${{ inputs.source }}
+      run: |
+        set -eu
+        "$FA_BINARY" report --cwd="$FA_DIRECTORY" --source="$FA_SOURCE" --html --junit --github-summary
+        cat -- "$FA_DIRECTORY/.fail-anything/summary.md" >> "$GITHUB_STEP_SUMMARY"

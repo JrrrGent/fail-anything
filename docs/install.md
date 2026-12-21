@@ -1,6 +1,10 @@
 # Install Fail Anything
 
-Pick one installation method. The prebuilt packages target Windows and Linux x86-64. Each contains the Rust executable and embedded Python adapter. To test a Python script, install Python and that script's dependencies separately.
+Pick one installation method. Each prebuilt package contains the Rust executable and embedded instrumentation. Install the runtime and dependencies your application needs separately.
+
+## Platforms
+
+Version 0.5.0 targets Windows x64, glibc Linux x64 and ARM64, and macOS on Intel and Apple silicon. macOS builds reject `--memory-mb` and `--sandbox`. Windows ARM64 and musl Linux have no native release packages.
 
 ## Native executable
 
@@ -11,7 +15,7 @@ Download the [latest release](https://github.com/JrrrGent/fail-anything/releases
 
 ## pip
 
-Use a virtual environment with Python 3.11–3.15. pip selects the matching Windows or Linux wheel from [PyPI](https://pypi.org/project/fail-anything/). To install offline, download the matching wheel and pass its local path to `python -m pip install`.
+Use a virtual environment with Python 3.11–3.15. pip selects the matching wheel from [PyPI](https://pypi.org/project/fail-anything/). To install offline, download the matching wheel and pass its local path to `python -m pip install`.
 
 ```sh
 python -m pip install fail-anything
@@ -19,7 +23,7 @@ python -m pip install fail-anything
 
 ## npm
 
-With Node.js 18 or newer, install [fail-anything from npm](https://www.npmjs.com/package/fail-anything). The package includes both executables and a launcher. JavaScript and TypeScript applications currently use process mode.
+With Node.js 18 or newer, install [fail-anything from npm](https://www.npmjs.com/package/fail-anything). The package includes native executables and a launcher. For experimental [JavaScript and TypeScript tracing](node.md), use Node 22 or 24. No adapter package or global preload is needed.
 
 ```sh
 npm install -g fail-anything
@@ -35,7 +39,7 @@ Use Rust 1.89 or newer and a native linker. Cargo builds the [published crate](h
 cargo install fail-anything --locked
 ```
 
-From a local checkout, run `cargo install --path . --locked`.
+From a local checkout, run `cargo install --path . --locked`. Building this checkout also requires a C compiler for bundled SQLite. The resulting executable requires no separate SQLite installation.
 
 ## Check the installation
 

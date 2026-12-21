@@ -1,10 +1,11 @@
 use anyhow::{Context, Result, bail, ensure};
 use sha2::{Digest, Sha256};
+use std::collections::BTreeSet;
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
 use std::path::{Component, Path, PathBuf};
 use tempfile::{NamedTempFile, TempDir};
-use walkdir::{DirEntry, WalkDir};
+use walkdir::WalkDir;
 
 pub const STORE: &str = ".fail-anything";
 const SKIP: &[&str] = &[
@@ -59,12 +60,28 @@ pub fn file_inside(base: &Path, name: &str) -> Result<PathBuf> {
     Ok(path)
 }
 
-fn included(e: &DirEntry) -> bool {
-    let name = e.file_name().to_string_lossy();
-    e.depth() == 0
-        || !(SKIP.iter().any(|s| name.eq_ignore_ascii_case(s))
-            || name.to_ascii_lowercase().starts_with(".env.")
-            || name.ends_with(".pyc"))
+fn excluded(name: &std::ffi::OsStr) -> bool {
+    let name = name.to_string_lossy().to_ascii_lowercase();
+    SKIP.contains(&name.as_str()) || name.starts_with(".env.") || name.ends_with(".pyc")
+}
+
+// Exact file paths and their ancestors only. Never descend into an
+// unrelated subtree or let an explicit selection override an exclusion.
+fn selection(root: &Path, files: &[String]) -> Result<BTreeSet<PathBuf>> {
+    let mut selected = BTreeSet::new();
+    for file in files {
+        relative(file)?;
+        let mut path = root.to_owned();
+        for component in Path::new(file).components() {
+            if let Component::Normal(name) = component {
+                ensure!(!excluded(name), "excluded --include path: {file}");
+                path.push(name);
+                selected.insert(path.clone());
+            }
+        }
+        file_inside(root, file).with_context(|| format!("invalid --include file {file:?}"))?;
+    }
+    Ok(selected)
 }
 
 pub struct Snapshot {
@@ -88,6 +105,9 @@ impl Snapshot {
             "Pipfile.lock",
             "pdm.lock",
             "Cargo.lock",
+            "package.json",
+            "tsconfig.json",
+            "npm-shrinkwrap.json",
             "package-lock.json",
             "pnpm-lock.yaml",
             "yarn.lock",
@@ -102,7 +122,8 @@ impl Snapshot {
         Ok(hashes)
     }
 
-    pub fn new(root: &Path) -> Result<Self> {
+    pub fn new(root: &Path, files: &[String]) -> Result<Self> {
+        let selected = selection(root, files)?;
         let dir = tempfile::tempdir()?;
         ensure!(
             !dir.path().canonicalize()?.starts_with(root.canonicalize()?),
@@ -115,7 +136,10 @@ impl Snapshot {
             .sort_by_file_name()
             .into_iter()
             .filter_entry(|e| {
-                if !included(e) {
+                if e.depth() > 0
+                    && (excluded(e.file_name())
+                        || (!selected.is_empty() && !selected.contains(e.path())))
+                {
                     return false;
                 }
                 if e.path()
@@ -157,6 +181,11 @@ impl Snapshot {
                 io::copy(&mut File::open(dest)?, &mut hash)?;
             }
         }
+        for name in files {
+            file_inside(dir.path(), name).with_context(|| {
+                format!("--include file not copied: {name:?}. Check spelling and case")
+            })?;
+        }
         Ok(Self {
             dir,
             digest: format!("{:x}", hash.finalize()),
@@ -191,6 +220,32 @@ pub struct Store {
 }
 
 impl Store {
+    pub fn root(&self) -> &Path {
+        self.path
+            .parent()
+            .expect("store is a child of the workspace")
+    }
+
+    // Kept out of reports and snapshot copies. The store lock serializes
+    // creation. A replacement key can never validate a previous environment.
+    pub fn environment_key(&self) -> Result<[u8; 32]> {
+        let name = "environment.key";
+        if self.path.join(name).try_exists()? {
+            let bytes = read_bounded(&file_inside(&self.path, name)?, 32)?;
+            return bytes
+                .try_into()
+                .map_err(|_| anyhow::anyhow!("invalid environment key length"));
+        }
+        let mut key = [0u8; 32];
+        getrandom::fill(&mut key)
+            .map_err(|e| anyhow::anyhow!("environment key generation failed: {e}"))?;
+        let mut temp = NamedTempFile::new_in(&self.path)?;
+        temp.write_all(&key)?;
+        temp.as_file().sync_all()?;
+        temp.persist_noclobber(self.path.join(name))?;
+        Ok(key)
+    }
+
     pub fn open(root: &Path) -> Result<Self> {
         let path = root.join(STORE);
         if !path.try_exists()? {
@@ -240,5 +295,85 @@ impl Store {
         tmp.as_file().sync_all()?;
         tmp.persist(dst)?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn exact_files_exclude_siblings_and_unrelated_subtrees() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        fs::create_dir(root.join("src")).unwrap();
+        fs::write(root.join("src/app.py"), "pass").unwrap();
+        fs::write(root.join("src/service-account.json"), "fixture").unwrap();
+        fs::write(root.join("other.txt"), "fixture").unwrap();
+        let selected = Snapshot::new(root, &["./src/app.py".into()]).unwrap();
+        assert_eq!(
+            fs::read_to_string(selected.file("src/app.py").unwrap()).unwrap(),
+            "pass"
+        );
+        assert!(selected.file("src/service-account.json").is_err());
+        assert!(selected.file("other.txt").is_err());
+        fs::write(root.join("other.txt"), "changed").unwrap();
+        assert_eq!(
+            selected.digest,
+            Snapshot::new(root, &["src/app.py".into()]).unwrap().digest
+        );
+    }
+
+    #[test]
+    fn allowlist_rejects_bad_inputs_and_cannot_override_exclusions() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        fs::create_dir(root.join("src")).unwrap();
+        fs::write(root.join("src/.ENV.local"), "test").unwrap();
+        let store = Store::open(root).unwrap();
+        store.environment_key().unwrap();
+        for path in [
+            "",
+            ".",
+            "src",
+            "../outside",
+            "src/../../file",
+            "C:/file",
+            "/tmp/input",
+            "src/missing",
+            "src/.ENV.local",
+            ".fail-anything/environment.key",
+        ] {
+            assert!(Snapshot::new(root, &[path.into()]).is_err(), "{path}");
+        }
+        let full = Snapshot::new(root, &[]).unwrap();
+        assert!(full.file("src/.ENV.local").is_err());
+        assert!(full.file(".fail-anything/environment.key").is_err());
+    }
+
+    #[test]
+    fn keys_are_local_and_invalid_lengths_are_rejected() {
+        let a = tempfile::tempdir().unwrap();
+        let b = tempfile::tempdir().unwrap();
+        let first = Store::open(a.path()).unwrap();
+        let second = Store::open(b.path()).unwrap();
+        let key = first.environment_key().unwrap();
+        assert_eq!(key, first.environment_key().unwrap());
+        assert_ne!(key, second.environment_key().unwrap());
+        fs::write(first.path.join("environment.key"), [1_u8; 31]).unwrap();
+        assert!(first.environment_key().is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn links_cannot_supply_a_key_or_allowlisted_input() {
+        use std::os::unix::fs::symlink;
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let store = Store::open(root).unwrap();
+        fs::write(root.join("data"), [0_u8; 32]).unwrap();
+        symlink(root.join("data"), store.path.join("environment.key")).unwrap();
+        symlink(root.join("data"), root.join("link")).unwrap();
+        assert!(store.environment_key().is_err());
+        assert!(Snapshot::new(root, &["link".into()]).is_err());
     }
 }

@@ -5,11 +5,11 @@ import json
 from pathlib import Path
 import platform
 import shutil
-import statistics
 import subprocess
 import sys
 import tempfile
 import time
+from measurement import extra_ms
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("binary", type=Path)
@@ -74,11 +74,12 @@ def measure(name, cmd, flags, root):
     hits = [c for c in cases if c["delivery"] == "injected"]
     matched = [sum(case in trial for case in hits) for trial in trials]
     result = dict(name=name, direct_ms=direct, suite_ms=elapsed,
-                  extra_ms_per_execution=round(elapsed / (2 + len(cases)) - statistics.median(direct), 1),
+                  extra_ms_per_execution=extra_ms(suite, elapsed, direct),
                   control_ms=[s["control"]["duration_ms"] for s in [suite, *repeats]],
                   trace_ms=[s["baseline"]["duration_ms"] for s in [suite, *repeats]],
                   summary=suite["summary"], injected=len(hits), reproduced=matched,
-                  valid_json_changes=sum(bool(c["values"]) and c["changed"] for c in hits),
+                  valid_json_changes=sum(any(value != suite["baseline"]["json_value_sha256"].get(path)
+                                             for path, value in c["values"].items()) for c in hits),
                   cases=cases, reruns=trials)
     if name == "recovery fixture":
         (fixture / "app.py").write_text(after, encoding="utf-8")

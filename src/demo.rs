@@ -80,7 +80,7 @@ pub fn run(json: bool) -> Result<i32> {
             "Fail Anything   /   demo   /   disposable ledger\n\n  Test     Remove orders.json from the working copy"
         );
     }
-    let test = Session::start(root, opts, "test", None)?;
+    let test = Session::start(&store, opts, "test", None)?;
     let first = measured(&test, Verdict::Failed)?;
     let clean = test.baseline.stdout.trim();
     test.save(&store)?;
@@ -89,7 +89,7 @@ pub fn run(json: bool) -> Result<i32> {
         println!("  Failed   total.json changed from {clean} to {first} despite exit 0");
     }
     let replay = Session::start(
-        root,
+        &store,
         saved.options.clone(),
         "replay",
         Some((&saved, Some(1))),
@@ -108,7 +108,12 @@ pub fn run(json: bool) -> Result<i32> {
         println!("  Repair   Read backup.json when the primary input is missing");
     }
     fs::write(policy, "backup")?;
-    let verify = Session::start(root, saved.options.clone(), "verify", Some((&saved, None)))?;
+    let verify = Session::start(
+        &store,
+        saved.options.clone(),
+        "verify",
+        Some((&saved, None)),
+    )?;
     let repaired = measured(&verify, Verdict::Handled)?;
     ensure!(
         verify.summary.exit_code == 0 && clean == repaired,

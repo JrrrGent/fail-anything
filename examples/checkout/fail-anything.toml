@@ -1,0 +1,9 @@
+fault = ["missing"]
+repeat = 3
+watch = ["cache"]
+check-sqlite = ["orders.db"]
+
+[[invariant]]
+file = "summary.json"
+pointer = "/total"
+min = 1

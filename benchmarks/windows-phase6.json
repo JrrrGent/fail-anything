@@ -1,0 +1,982 @@
+{
+  "tool": "fail-anything 0.3.0",
+  "binary_sha256": "871317eb4bd9132adfb2708438e85c928a849f4a0b179018e9bec9b6d18490b2",
+  "os": "Windows",
+  "machine": "AMD64",
+  "python": "3.14.7",
+  "dependencies": {
+    "Markdown": "3.10",
+    "prettier": "3.6.2",
+    "typescript": "5.9.3",
+    "yaml": "2.9.1"
+  },
+  "workloads": [
+    {
+      "name": "markdown",
+      "runtime": "cpython 3.14.7 (tags/v3.14.7:823f032, Aug  5 2026, 10:51:32) [MSC v.1944 64 bit (AMD64)]",
+      "source_sha256": "09fa3c91fd1f4fbf00d55021778844c2d1c4f2782e5c7b8761b25853475d4a54",
+      "output": "guide.html",
+      "initial_sha256": null,
+      "clean_sha256": "7b553d28022ef8e676c475d6ba238244cba28acbd731c1b60ded18635a7c0b6e",
+      "clean_bytes": 12556,
+      "clean_values": {},
+      "direct_ms": [
+        348.4,
+        357.1,
+        322.0
+      ],
+      "suite_ms": 2740.3,
+      "executions": 6,
+      "clean_ms": [
+        398,
+        344,
+        331
+      ],
+      "extra_ms_per_execution": 108.3,
+      "scheduled": 3,
+      "confirmed": 3,
+      "outcomes": {
+        "handled": 0,
+        "failed": 3,
+        "inconclusive": 0
+      },
+      "reproduced": 6,
+      "comparisons": 6,
+      "cases": [
+        {
+          "id": "001",
+          "fault": {
+            "kind": "disk-full",
+            "site": {
+              "op": "write",
+              "target": "guide.html",
+              "occurrence": 1
+            },
+            "value": null
+          },
+          "delivery": "injected",
+          "verdict": "failed",
+          "reason": "unexpected file changes",
+          "exit": 1,
+          "signal": null,
+          "timeout": false,
+          "exceptions": [
+            "OSError"
+          ],
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "state": {
+            "changes": {
+              "guide.html": "modified"
+            },
+            "changed_sha256": {
+              "guide.html": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            },
+            "changed_files": 1,
+            "files_incomplete": false
+          },
+          "json_errors": {},
+          "values": {},
+          "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "output_state": "empty",
+          "valid_json_changed": false
+        },
+        {
+          "id": "002",
+          "fault": {
+            "kind": "partial-write",
+            "site": {
+              "op": "write",
+              "target": "guide.html",
+              "occurrence": 1
+            },
+            "value": null
+          },
+          "delivery": "injected",
+          "verdict": "failed",
+          "reason": "unexpected file changes",
+          "exit": 1,
+          "signal": null,
+          "timeout": false,
+          "exceptions": [
+            "OSError"
+          ],
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "state": {
+            "changes": {
+              "guide.html": "modified"
+            },
+            "changed_sha256": {
+              "guide.html": "8bca62be9290cad359c3e04d4d606293092630b512963f6876422c6306690439"
+            },
+            "changed_files": 1,
+            "files_incomplete": false
+          },
+          "json_errors": {},
+          "values": {},
+          "output_sha256": "8bca62be9290cad359c3e04d4d606293092630b512963f6876422c6306690439",
+          "output_state": "half-prefix",
+          "valid_json_changed": false
+        },
+        {
+          "id": "003",
+          "fault": {
+            "kind": "interrupt-write",
+            "site": {
+              "op": "write",
+              "target": "guide.html",
+              "occurrence": 1
+            },
+            "value": null
+          },
+          "delivery": "injected",
+          "verdict": "failed",
+          "reason": "unexpected file changes",
+          "exit": 86,
+          "signal": null,
+          "timeout": false,
+          "exceptions": [],
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "state": {
+            "changes": {
+              "guide.html": "modified"
+            },
+            "changed_sha256": {
+              "guide.html": "8bca62be9290cad359c3e04d4d606293092630b512963f6876422c6306690439"
+            },
+            "changed_files": 1,
+            "files_incomplete": false
+          },
+          "json_errors": {},
+          "values": {},
+          "output_sha256": "8bca62be9290cad359c3e04d4d606293092630b512963f6876422c6306690439",
+          "output_state": "half-prefix",
+          "valid_json_changed": false
+        }
+      ],
+      "reruns": [
+        {
+          "ms": 2831.4,
+          "matched": [
+            "001",
+            "002",
+            "003"
+          ],
+          "differences": []
+        },
+        {
+          "ms": 2787.2,
+          "matched": [
+            "001",
+            "002",
+            "003"
+          ],
+          "differences": []
+        }
+      ]
+    },
+    {
+      "name": "prettier",
+      "runtime": "node v24.15.0",
+      "source_sha256": "331621c2cf35f56fc0314c05ec7a51f549730958750b581d58c545082a748a53",
+      "output": "app.json",
+      "initial_sha256": "9dc19857e9e2d00a28ff04f2838247bf6a1b1900f6bcba995d644b87ffd98e65",
+      "clean_sha256": "4c6aeaa0d302eb5811e023418b693257a79402eb44b875eb62f4232f14cde472",
+      "clean_bytes": 584,
+      "clean_values": {
+        "app.json": "cd27e503dc57778fb2a6ae0b2e43d68217ed13ee788dc22768b214262effbdda"
+      },
+      "direct_ms": [
+        181.8,
+        170.3,
+        170.3
+      ],
+      "suite_ms": 2805.8,
+      "executions": 11,
+      "clean_ms": [
+        244,
+        262,
+        269
+      ],
+      "extra_ms_per_execution": 84.8,
+      "scheduled": 8,
+      "confirmed": 8,
+      "outcomes": {
+        "handled": 1,
+        "failed": 2,
+        "inconclusive": 5
+      },
+      "reproduced": 16,
+      "comparisons": 16,
+      "cases": [
+        {
+          "id": "001",
+          "fault": {
+            "kind": "missing",
+            "site": {
+              "op": "read",
+              "target": "ignore",
+              "occurrence": 1
+            },
+            "value": null
+          },
+          "delivery": "injected",
+          "verdict": "handled",
+          "reason": "completed within declared checks",
+          "exit": 0,
+          "signal": null,
+          "timeout": false,
+          "exceptions": [],
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "state": {
+            "changed_files": 0,
+            "files_incomplete": false
+          },
+          "json_errors": {},
+          "values": {
+            "app.json": "cd27e503dc57778fb2a6ae0b2e43d68217ed13ee788dc22768b214262effbdda"
+          },
+          "output_sha256": "4c6aeaa0d302eb5811e023418b693257a79402eb44b875eb62f4232f14cde472",
+          "output_state": "intact",
+          "valid_json_changed": false
+        },
+        {
+          "id": "002",
+          "fault": {
+            "kind": "denied",
+            "site": {
+              "op": "read",
+              "target": "ignore",
+              "occurrence": 1
+            },
+            "value": null
+          },
+          "delivery": "injected",
+          "verdict": "inconclusive",
+          "reason": "unclassified nonzero exit",
+          "exit": 2,
+          "signal": null,
+          "timeout": false,
+          "exceptions": [],
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "state": {
+            "changed_files": 0,
+            "files_incomplete": false
+          },
+          "json_errors": {},
+          "values": {
+            "app.json": "cd27e503dc57778fb2a6ae0b2e43d68217ed13ee788dc22768b214262effbdda"
+          },
+          "output_sha256": "9dc19857e9e2d00a28ff04f2838247bf6a1b1900f6bcba995d644b87ffd98e65",
+          "output_state": "equivalent-json",
+          "valid_json_changed": false
+        },
+        {
+          "id": "003",
+          "fault": {
+            "kind": "missing",
+            "site": {
+              "op": "read",
+              "target": "app.json",
+              "occurrence": 1
+            },
+            "value": null
+          },
+          "delivery": "injected",
+          "verdict": "inconclusive",
+          "reason": "unclassified nonzero exit",
+          "exit": 2,
+          "signal": null,
+          "timeout": false,
+          "exceptions": [],
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "state": {
+            "changed_files": 0,
+            "files_incomplete": false
+          },
+          "json_errors": {},
+          "values": {
+            "app.json": "cd27e503dc57778fb2a6ae0b2e43d68217ed13ee788dc22768b214262effbdda"
+          },
+          "output_sha256": "9dc19857e9e2d00a28ff04f2838247bf6a1b1900f6bcba995d644b87ffd98e65",
+          "output_state": "equivalent-json",
+          "valid_json_changed": false
+        },
+        {
+          "id": "004",
+          "fault": {
+            "kind": "denied",
+            "site": {
+              "op": "read",
+              "target": "app.json",
+              "occurrence": 1
+            },
+            "value": null
+          },
+          "delivery": "injected",
+          "verdict": "inconclusive",
+          "reason": "unclassified nonzero exit",
+          "exit": 2,
+          "signal": null,
+          "timeout": false,
+          "exceptions": [],
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "state": {
+            "changed_files": 0,
+            "files_incomplete": false
+          },
+          "json_errors": {},
+          "values": {
+            "app.json": "cd27e503dc57778fb2a6ae0b2e43d68217ed13ee788dc22768b214262effbdda"
+          },
+          "output_sha256": "9dc19857e9e2d00a28ff04f2838247bf6a1b1900f6bcba995d644b87ffd98e65",
+          "output_state": "equivalent-json",
+          "valid_json_changed": false
+        },
+        {
+          "id": "005",
+          "fault": {
+            "kind": "denied",
+            "site": {
+              "op": "write",
+              "target": "app.json",
+              "occurrence": 1
+            },
+            "value": null
+          },
+          "delivery": "injected",
+          "verdict": "inconclusive",
+          "reason": "unclassified nonzero exit",
+          "exit": 2,
+          "signal": null,
+          "timeout": false,
+          "exceptions": [],
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "state": {
+            "changed_files": 0,
+            "files_incomplete": false
+          },
+          "json_errors": {},
+          "values": {
+            "app.json": "cd27e503dc57778fb2a6ae0b2e43d68217ed13ee788dc22768b214262effbdda"
+          },
+          "output_sha256": "9dc19857e9e2d00a28ff04f2838247bf6a1b1900f6bcba995d644b87ffd98e65",
+          "output_state": "equivalent-json",
+          "valid_json_changed": false
+        },
+        {
+          "id": "006",
+          "fault": {
+            "kind": "disk-full",
+            "site": {
+              "op": "write",
+              "target": "app.json",
+              "occurrence": 1
+            },
+            "value": null
+          },
+          "delivery": "injected",
+          "verdict": "inconclusive",
+          "reason": "unclassified nonzero exit",
+          "exit": 2,
+          "signal": null,
+          "timeout": false,
+          "exceptions": [],
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "state": {
+            "changed_files": 0,
+            "files_incomplete": false
+          },
+          "json_errors": {},
+          "values": {
+            "app.json": "cd27e503dc57778fb2a6ae0b2e43d68217ed13ee788dc22768b214262effbdda"
+          },
+          "output_sha256": "9dc19857e9e2d00a28ff04f2838247bf6a1b1900f6bcba995d644b87ffd98e65",
+          "output_state": "equivalent-json",
+          "valid_json_changed": false
+        },
+        {
+          "id": "007",
+          "fault": {
+            "kind": "partial-write",
+            "site": {
+              "op": "write",
+              "target": "app.json",
+              "occurrence": 1
+            },
+            "value": null
+          },
+          "delivery": "injected",
+          "verdict": "failed",
+          "reason": "JSON state check failed",
+          "exit": 2,
+          "signal": null,
+          "timeout": false,
+          "exceptions": [],
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "state": {
+            "changed_files": 0,
+            "files_incomplete": false
+          },
+          "json_errors": {
+            "app.json": "EOF while parsing a value at line 7 column 2"
+          },
+          "values": {},
+          "output_sha256": "e338f5f4531dc1e679b80a88e6d572a49306707d2b460f39891501a1ca8756c3",
+          "output_state": "half-prefix",
+          "valid_json_changed": false
+        },
+        {
+          "id": "008",
+          "fault": {
+            "kind": "interrupt-write",
+            "site": {
+              "op": "write",
+              "target": "app.json",
+              "occurrence": 1
+            },
+            "value": null
+          },
+          "delivery": "injected",
+          "verdict": "failed",
+          "reason": "JSON state check failed",
+          "exit": 86,
+          "signal": null,
+          "timeout": false,
+          "exceptions": [],
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "state": {
+            "changed_files": 0,
+            "files_incomplete": false
+          },
+          "json_errors": {
+            "app.json": "EOF while parsing a value at line 7 column 2"
+          },
+          "values": {},
+          "output_sha256": "e338f5f4531dc1e679b80a88e6d572a49306707d2b460f39891501a1ca8756c3",
+          "output_state": "half-prefix",
+          "valid_json_changed": false
+        }
+      ],
+      "reruns": [
+        {
+          "ms": 2670.0,
+          "matched": [
+            "001",
+            "002",
+            "003",
+            "004",
+            "005",
+            "006",
+            "007",
+            "008"
+          ],
+          "differences": []
+        },
+        {
+          "ms": 2726.6,
+          "matched": [
+            "001",
+            "002",
+            "003",
+            "004",
+            "005",
+            "006",
+            "007",
+            "008"
+          ],
+          "differences": []
+        }
+      ]
+    },
+    {
+      "name": "tsc",
+      "runtime": "node v24.15.0",
+      "source_sha256": "7332a1cc59cd4d4cc2555fe0e53520a27ebaf0e94dcde352af40e955fc15389d",
+      "output": "build/pricing.js",
+      "initial_sha256": "8d39441f96e8d8aef9768d030869de16e2aeeb42a4bc638a22e54b089aa6911f",
+      "clean_sha256": "8d39441f96e8d8aef9768d030869de16e2aeeb42a4bc638a22e54b089aa6911f",
+      "clean_bytes": 208,
+      "clean_values": {},
+      "direct_ms": [
+        314.2,
+        295.4,
+        291.7
+      ],
+      "suite_ms": 2167.8,
+      "executions": 5,
+      "clean_ms": [
+        418,
+        415,
+        465
+      ],
+      "extra_ms_per_execution": 138.2,
+      "scheduled": 2,
+      "confirmed": 2,
+      "outcomes": {
+        "handled": 2,
+        "failed": 0,
+        "inconclusive": 0
+      },
+      "reproduced": 4,
+      "comparisons": 4,
+      "cases": [
+        {
+          "id": "001",
+          "fault": {
+            "kind": "missing",
+            "site": {
+              "op": "read",
+              "target": "pricing.ts",
+              "occurrence": 1
+            },
+            "value": null
+          },
+          "delivery": "injected",
+          "verdict": "handled",
+          "reason": "declared error exit",
+          "exit": 1,
+          "signal": null,
+          "timeout": false,
+          "exceptions": [],
+          "stdout_sha256": "8691381bd0ed98f9950c638508af7d32dffa93e38ae52be4c3083d4a5f2a71f4",
+          "state": {
+            "changed_files": 0,
+            "files_incomplete": false
+          },
+          "json_errors": {},
+          "values": {},
+          "output_sha256": "8d39441f96e8d8aef9768d030869de16e2aeeb42a4bc638a22e54b089aa6911f",
+          "output_state": "intact",
+          "valid_json_changed": false
+        },
+        {
+          "id": "002",
+          "fault": {
+            "kind": "denied",
+            "site": {
+              "op": "read",
+              "target": "pricing.ts",
+              "occurrence": 1
+            },
+            "value": null
+          },
+          "delivery": "injected",
+          "verdict": "handled",
+          "reason": "declared error exit",
+          "exit": 1,
+          "signal": null,
+          "timeout": false,
+          "exceptions": [],
+          "stdout_sha256": "8691381bd0ed98f9950c638508af7d32dffa93e38ae52be4c3083d4a5f2a71f4",
+          "state": {
+            "changed_files": 0,
+            "files_incomplete": false
+          },
+          "json_errors": {},
+          "values": {},
+          "output_sha256": "8d39441f96e8d8aef9768d030869de16e2aeeb42a4bc638a22e54b089aa6911f",
+          "output_state": "intact",
+          "valid_json_changed": false
+        }
+      ],
+      "reruns": [
+        {
+          "ms": 2163.1,
+          "matched": [
+            "001",
+            "002"
+          ],
+          "differences": []
+        },
+        {
+          "ms": 2115.1,
+          "matched": [
+            "001",
+            "002"
+          ],
+          "differences": []
+        }
+      ]
+    },
+    {
+      "name": "checkout",
+      "runtime": "cpython 3.14.7 (tags/v3.14.7:823f032, Aug  5 2026, 10:51:32) [MSC v.1944 64 bit (AMD64)]",
+      "source_sha256": "a15984ac9c00de4df0e5f9b560f29703a4e67eea7b9da4c5844ae264cbad47f9",
+      "output": "summary.json",
+      "initial_sha256": null,
+      "clean_sha256": "e00e2ea90ba1ba1b6e542e63453d53a5ac54bbef20206134b1436a017e9df872",
+      "clean_bytes": 15,
+      "clean_values": {
+        "summary.json": "d7813976f5b47e7b311efa2770ae36c60aebc4c8e287ca2e10cfc045b30827fd"
+      },
+      "direct_ms": [
+        110.5,
+        81.1,
+        90.9
+      ],
+      "suite_ms": 806.2,
+      "executions": 4,
+      "clean_ms": [
+        172,
+        163,
+        180
+      ],
+      "extra_ms_per_execution": 110.7,
+      "scheduled": 1,
+      "confirmed": 1,
+      "outcomes": {
+        "handled": 0,
+        "failed": 1,
+        "inconclusive": 0
+      },
+      "reproduced": 2,
+      "comparisons": 2,
+      "cases": [
+        {
+          "id": "001",
+          "fault": {
+            "kind": "missing",
+            "site": {
+              "op": "read",
+              "target": "product.json",
+              "occurrence": 1
+            },
+            "value": null
+          },
+          "delivery": "injected",
+          "verdict": "failed",
+          "reason": "JSON state check failed",
+          "exit": 0,
+          "signal": null,
+          "timeout": false,
+          "exceptions": [],
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "state": {
+            "changes": {
+              "cache/product.json": "deleted"
+            },
+            "changed_files": 1,
+            "files_incomplete": false,
+            "sqlite": {
+              "orders.db": "foreign key violation"
+            },
+            "violations": [
+              "SQLite \"orders.db\" foreign key violation",
+              "JSON invariant failed for summary.json at \"/total\""
+            ]
+          },
+          "json_errors": {
+            "summary.json": "JSON value differs from clean baseline"
+          },
+          "values": {
+            "summary.json": "31f48ed33afe7e437efa2c30cbf97fbd62c2de5c0732504077377846fe64973f"
+          },
+          "output_sha256": "210856e2000cebdd2e270c40b5b17efcc74613babad67ed8bee0eb3a93973d01",
+          "output_state": "changed",
+          "valid_json_changed": true
+        }
+      ],
+      "reruns": [
+        {
+          "ms": 835.1,
+          "matched": [
+            "001"
+          ],
+          "differences": []
+        },
+        {
+          "ms": 766.8,
+          "matched": [
+            "001"
+          ],
+          "differences": []
+        }
+      ],
+      "repair": {
+        "ms": 828.4,
+        "baseline_matches": true,
+        "source_sha256": "67cf57bd723db31f2801f6ab970d46cebb87bc275ad0d69c9b97c3348b169cac",
+        "cases": [
+          {
+            "id": "001",
+            "fault": {
+              "kind": "missing",
+              "site": {
+                "op": "read",
+                "target": "product.json",
+                "occurrence": 1
+              },
+              "value": null
+            },
+            "delivery": "injected",
+            "verdict": "handled",
+            "reason": "completed within declared checks",
+            "exit": 0,
+            "signal": null,
+            "timeout": false,
+            "exceptions": [],
+            "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "state": {
+              "changed_files": 0,
+              "files_incomplete": false,
+              "sqlite": {
+                "orders.db": "ok"
+              }
+            },
+            "json_errors": {},
+            "values": {
+              "summary.json": "d7813976f5b47e7b311efa2770ae36c60aebc4c8e287ca2e10cfc045b30827fd"
+            },
+            "output_sha256": "e00e2ea90ba1ba1b6e542e63453d53a5ac54bbef20206134b1436a017e9df872",
+            "output_state": "intact",
+            "valid_json_changed": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "ledger",
+      "runtime": "node v24.15.0",
+      "source_sha256": "e0fc9feaae0a2bd520055d5c9e2fb7e0ea1014a2191912bba37311c0e3d62348",
+      "output": "total.json",
+      "initial_sha256": null,
+      "clean_sha256": "03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4",
+      "clean_bytes": 4,
+      "clean_values": {
+        "total.json": "03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4"
+      },
+      "direct_ms": [
+        83.6,
+        79.6,
+        75.7
+      ],
+      "suite_ms": 468.2,
+      "executions": 4,
+      "clean_ms": [
+        74,
+        116,
+        107
+      ],
+      "extra_ms_per_execution": 37.5,
+      "scheduled": 1,
+      "confirmed": 1,
+      "outcomes": {
+        "handled": 0,
+        "failed": 1,
+        "inconclusive": 0
+      },
+      "reproduced": 2,
+      "comparisons": 2,
+      "cases": [
+        {
+          "id": "001",
+          "fault": {
+            "kind": "partial-write",
+            "site": {
+              "op": "write",
+              "target": "total.json",
+              "occurrence": 1
+            },
+            "value": null
+          },
+          "delivery": "injected",
+          "verdict": "failed",
+          "reason": "JSON state check failed",
+          "exit": 0,
+          "signal": null,
+          "timeout": false,
+          "exceptions": [],
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "state": {
+            "changed_files": 0,
+            "files_incomplete": false
+          },
+          "json_errors": {
+            "total.json": "JSON value differs from clean baseline"
+          },
+          "values": {
+            "total.json": "6b51d431df5d7f141cbececcf79edf3dd861c3b4069f0b11661a3eefacbba918"
+          },
+          "output_sha256": "6b51d431df5d7f141cbececcf79edf3dd861c3b4069f0b11661a3eefacbba918",
+          "output_state": "half-prefix",
+          "valid_json_changed": true
+        }
+      ],
+      "reruns": [
+        {
+          "ms": 522.9,
+          "matched": [
+            "001"
+          ],
+          "differences": []
+        },
+        {
+          "ms": 560.4,
+          "matched": [
+            "001"
+          ],
+          "differences": []
+        }
+      ],
+      "repair": {
+        "ms": 553.1,
+        "baseline_matches": true,
+        "source_sha256": "dfae4ea234edcb3a4d2b4179f692fe8f358391f78523f87992f2ef30526cddc4",
+        "cases": [
+          {
+            "id": "001",
+            "fault": {
+              "kind": "partial-write",
+              "site": {
+                "op": "write",
+                "target": "total.json",
+                "occurrence": 1
+              },
+              "value": null
+            },
+            "delivery": "injected",
+            "verdict": "handled",
+            "reason": "completed within declared checks",
+            "exit": 0,
+            "signal": null,
+            "timeout": false,
+            "exceptions": [],
+            "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "state": {
+              "changed_files": 0,
+              "files_incomplete": false
+            },
+            "json_errors": {},
+            "values": {
+              "total.json": "03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4"
+            },
+            "output_sha256": "03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4",
+            "output_state": "intact",
+            "valid_json_changed": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "jobs",
+      "runtime": "node v24.15.0",
+      "source_sha256": "cb60fa0e32990c9d98c94c270db224ac48ecad0c233c843f10a0b596512490ec",
+      "output": "jobs.json",
+      "initial_sha256": null,
+      "clean_sha256": "4f99fc5acc27f5cb4fa253ed164804903e4f359a487f1e891c207f2e34b7925e",
+      "clean_bytes": 289,
+      "clean_values": {
+        "jobs.json": "4f99fc5acc27f5cb4fa253ed164804903e4f359a487f1e891c207f2e34b7925e"
+      },
+      "direct_ms": [
+        183.9,
+        217.3,
+        282.2
+      ],
+      "suite_ms": 3791.6,
+      "executions": 4,
+      "clean_ms": [
+        244,
+        244,
+        247
+      ],
+      "extra_ms_per_execution": 730.6,
+      "scheduled": 1,
+      "confirmed": 1,
+      "outcomes": {
+        "handled": 0,
+        "failed": 1,
+        "inconclusive": 0
+      },
+      "reproduced": 2,
+      "comparisons": 2,
+      "cases": [
+        {
+          "id": "001",
+          "fault": {
+            "kind": "partial-write",
+            "site": {
+              "op": "write",
+              "target": "jobs.json",
+              "occurrence": 1
+            },
+            "value": null
+          },
+          "delivery": "injected",
+          "verdict": "failed",
+          "reason": "JSON state check failed",
+          "exit": 0,
+          "signal": null,
+          "timeout": false,
+          "exceptions": [],
+          "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "state": {
+            "changed_files": 0,
+            "files_incomplete": false
+          },
+          "json_errors": {
+            "jobs.json": "EOF while parsing a string at line 1 column 144"
+          },
+          "values": {},
+          "output_sha256": "cbeebcd625696e309b34e3db31b90bad464f89fc27760e914645f829e44a4d68",
+          "output_state": "half-prefix",
+          "valid_json_changed": false
+        }
+      ],
+      "reruns": [
+        {
+          "ms": 3555.2,
+          "matched": [
+            "001"
+          ],
+          "differences": []
+        },
+        {
+          "ms": 3528.1,
+          "matched": [
+            "001"
+          ],
+          "differences": []
+        }
+      ],
+      "repair": {
+        "ms": 3549.3,
+        "baseline_matches": true,
+        "source_sha256": "92563d67d7ba41ef20beb2d36fe3de151afbec7dff3aad1ccd0094e4c1621d02",
+        "cases": [
+          {
+            "id": "001",
+            "fault": {
+              "kind": "partial-write",
+              "site": {
+                "op": "write",
+                "target": "jobs.json",
+                "occurrence": 1
+              },
+              "value": null
+            },
+            "delivery": "injected",
+            "verdict": "handled",
+            "reason": "completed within declared checks",
+            "exit": 0,
+            "signal": null,
+            "timeout": false,
+            "exceptions": [],
+            "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "state": {
+              "changed_files": 0,
+              "files_incomplete": false
+            },
+            "json_errors": {},
+            "values": {
+              "jobs.json": "4f99fc5acc27f5cb4fa253ed164804903e4f359a487f1e891c207f2e34b7925e"
+            },
+            "output_sha256": "4f99fc5acc27f5cb4fa253ed164804903e4f359a487f1e891c207f2e34b7925e",
+            "output_state": "intact",
+            "valid_json_changed": false
+          }
+        ]
+      }
+    }
+  ]
+}

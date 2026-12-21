@@ -262,7 +262,7 @@ def install():
     threading.excepthook = thread_exception
     runtime = f"{sys.implementation.name} {sys.version}"
     if fault.get("control"):
-        emit(event="ready", detail=runtime)
+        emit(event="ready", protocol=1, adapter="python", detail=runtime)
         return
     builtins.open = wrap_open(builtins.open)
     io.open = wrap_open(io.open)
@@ -271,7 +271,7 @@ def install():
     http.client.HTTPConnection.getresponse = get_response
     subprocess.Popen.__init__ = start_child
     type(os.environ).__getitem__ = lookup
-    emit(event="ready", detail=runtime)
+    emit(event="ready", protocol=1, adapter="python", detail=runtime)
 
 
 if "FAIL_ANYTHING_JOURNAL" in os.environ:

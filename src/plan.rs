@@ -1,22 +1,20 @@
+use crate::adapter::Adapter;
 use crate::workspace::relative;
 use anyhow::{Result, ensure};
 use clap::{Args, ValueEnum};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
-
-#[derive(Clone, Debug, Serialize, Deserialize, ValueEnum, PartialEq, Eq)]
-#[serde(rename_all = "kebab-case")]
-pub enum Adapter {
-    Auto,
-    Python,
-    Process,
-}
 
 #[derive(Clone, Debug, Serialize, Deserialize, Args)]
 pub struct Options {
-    /// Select instrumentation. Auto recognizes python, python3 and versioned Python.
+    #[command(flatten)]
+    #[serde(default, skip_serializing_if = "crate::isolation::Policy::inactive")]
+    pub isolation: crate::isolation::Policy,
+    #[command(flatten)]
+    #[serde(default)]
+    pub verification: crate::config::Verification,
+    /// Select instrumentation. Auto recognizes Python, Node.js, tsx and npm scripts.
     #[arg(long, value_enum, default_value = "auto")]
     pub adapter: Adapter,
     /// Per-execution deadline in milliseconds
@@ -37,10 +35,14 @@ pub struct Options {
     /// Pass a named variable from the parent and test its absence
     #[arg(long = "env", value_name = "NAME")]
     pub env: Vec<String>,
+    /// Only copy these project files (repeatable, exact relative paths)
+    #[arg(long, value_name = "FILE")]
+    #[serde(default)]
+    pub include: Vec<String>,
     /// Test the physical absence of a copied input (repeatable)
     #[arg(long, value_name = "PATH")]
     pub without: Vec<String>,
-    /// Add a run with a per-process memory ceiling in MiB
+    /// Add a run with a per-process memory ceiling in MiB (Windows and Linux)
     #[arg(long)]
     pub memory_mb: Option<u64>,
     /// Require this JSON value to equal the clean baseline after every run
@@ -71,6 +73,8 @@ pub struct Options {
 
 impl Options {
     pub fn validate(&self) -> Result<()> {
+        self.isolation.effective()?;
+        self.verification.validate()?;
         ensure!(
             !self.command.is_empty() && !self.command[0].is_empty(),
             "supply a command after --"
@@ -86,6 +90,11 @@ impl Options {
         ensure!(
             self.memory_mb.is_none_or(|n| (8..=65536).contains(&n)),
             "memory must be 8..65536 MiB"
+        );
+        #[cfg(target_os = "macos")]
+        ensure!(
+            self.memory_mb.is_none(),
+            "--memory-mb is unavailable on macOS"
         );
         ensure!(
             self.accept_exit.iter().all(|n| (1..=255).contains(n)),
@@ -125,6 +134,8 @@ impl Options {
                         "PWD"
                     ]
                     .contains(&upper.as_str())
+                    && !(self.runtime() == Adapter::Node
+                        && matches!(upper.as_str(), "NODE_OPTIONS" | "NODE_PATH"))
                     && !["PYTHON", "FAIL_ANYTHING_", "LD_", "DYLD_"]
                         .iter()
                         .any(|prefix| upper.starts_with(prefix)),
@@ -138,18 +149,8 @@ impl Options {
         Ok(())
     }
 
-    pub fn python(&self) -> bool {
-        let exe = Path::new(&self.command[0])
-            .file_stem()
-            .unwrap_or_default()
-            .to_string_lossy()
-            .to_lowercase();
-        self.adapter == Adapter::Python
-            || (self.adapter == Adapter::Auto
-                && (exe == "py"
-                    || exe
-                        .strip_prefix("python")
-                        .is_some_and(|s| s.chars().all(|c| c == '.' || c.is_ascii_digit()))))
+    pub fn runtime(&self) -> Adapter {
+        self.adapter.resolve(&self.command)
     }
 }
 
@@ -220,7 +221,8 @@ pub fn schedule(opts: &Options, observed: &[Site]) -> Vec<Fault> {
     if let Some(mb) = opts.memory_mb {
         add(Memory, process_site("memory MiB"), Some(mb));
     }
-    if !opts.python() {
+    let adapter = opts.runtime();
+    if adapter == Adapter::Process {
         for name in &opts.env {
             add(Unset, process_site(name), None);
         }
@@ -230,18 +232,7 @@ pub fn schedule(opts: &Options, observed: &[Site]) -> Vec<Fault> {
         if site.occurrence != opts.occurrence || !seen.insert(site) {
             continue;
         }
-        let kinds: &[Kind] = match site.op.as_str() {
-            "read" => &[Missing, Denied, Delay],
-            "open-write" => &[Denied, Delay],
-            "write" => &[DiskFull, PartialWrite, InterruptWrite, Delay],
-            "replace" => &[ReplaceError],
-            "connect" => &[Reset, Timeout, Delay],
-            "response" => &[Http503],
-            "spawn" => &[MissingExecutable],
-            "env" => &[Unset],
-            _ => &[],
-        };
-        for &kind in kinds {
+        for &kind in adapter.kinds(&site.op) {
             add(kind, site.clone(), (kind == Delay).then_some(opts.delay_ms));
         }
     }
@@ -296,5 +287,89 @@ fn prioritize(plan: &mut [Fault], seed: Option<u64>) {
     ranked.sort_by_key(|(key, _)| *key);
     for (slot, (_, fault)) in plan.iter_mut().zip(ranked) {
         *slot = fault;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Action, Cli};
+    use clap::Parser;
+
+    fn options() -> Options {
+        let Action::Test(opts) = Cli::try_parse_from(["fa", "test", "--", "python", "app.py"])
+            .unwrap()
+            .action
+        else {
+            unreachable!()
+        };
+        opts
+    }
+
+    fn site(op: &str, target: &str) -> Site {
+        Site {
+            op: op.into(),
+            target: target.into(),
+            occurrence: 1,
+        }
+    }
+
+    #[test]
+    fn duplicate_and_unselected_sites_cannot_consume_the_budget() {
+        let mut opts = options();
+        let first = site("read", "orders");
+        let second = Site {
+            occurrence: 2,
+            ..first.clone()
+        };
+        opts.occurrence = 2;
+        opts.fault = vec![Kind::Denied];
+        let jobs = schedule(
+            &opts,
+            &[first, second.clone(), second.clone(), site("unknown", "x")],
+        );
+        assert_eq!(
+            jobs,
+            vec![Fault {
+                kind: Kind::Denied,
+                site: second,
+                value: None
+            }]
+        );
+    }
+
+    #[test]
+    fn budget_rotates_families_and_seed_preserves_candidates() {
+        let sites = [
+            site("read", "a"),
+            site("read", "b"),
+            site("write", "out"),
+            site("connect", "local"),
+        ];
+        let mut opts = options();
+        let all = schedule(&opts, &sites);
+        assert_eq!(all[0].kind, Kind::Missing);
+        opts.max = 3;
+        opts.seed = Some(19);
+        let ranked = schedule(&opts, &sites);
+        assert_eq!(ranked, schedule(&opts, &sites));
+        assert_eq!(ranked.len(), all.len());
+        assert!(all.iter().all(|job| ranked.contains(job)));
+        assert_eq!(ranked[0].kind, Kind::PartialWrite);
+        assert_eq!(ranked[1].site.op, "connect");
+        assert_eq!(ranked[2].site.op, "read");
+    }
+
+    #[test]
+    fn process_conditions_are_unique_and_filterable() {
+        let mut opts = options();
+        opts.adapter = Adapter::Process;
+        opts.without = vec!["data".into(), "data".into()];
+        opts.env = vec!["CONFIG".into()];
+        opts.fault = vec![Kind::Without];
+        let jobs = schedule(&opts, &[]);
+        assert_eq!(jobs.len(), 1);
+        assert!(jobs[0].condition());
+        assert_eq!(jobs[0].site.target, "data");
     }
 }

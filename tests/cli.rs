@@ -152,7 +152,7 @@ fn repaired_partial_write_must_restore_the_original_value_to_verify() {
     legacy["baseline"]
         .as_object_mut()
         .unwrap()
-        .remove("environment_sha256");
+        .remove("environment_hmac_sha256");
     legacy["cases"][0]["verdict"] = json!("handled");
     fs::write(dir.join(".fail-anything/report.json"), legacy.to_string()).unwrap();
     assert_eq!(
@@ -356,6 +356,7 @@ fn unstable_controls_and_invalid_utf8_do_not_prove_a_fix() {
     assert_eq!(r["baseline"]["non_utf8"], true);
 }
 
+#[cfg(not(target_os = "macos"))]
 #[test]
 fn memory_ceiling_restricts_a_real_allocation() {
     let tmp = app("block=bytearray(96*1024*1024)");
@@ -441,7 +442,9 @@ fn process_conditions_are_not_claimed_as_hook_hits() {
             "FA_TEST_KEY",
             "--without",
             "data.txt",
+            #[cfg(not(target_os = "macos"))]
             "--memory-mb",
+            #[cfg(not(target_os = "macos"))]
             "512",
         ],
         3,
@@ -451,7 +454,7 @@ fn process_conditions_are_not_claimed_as_hook_hits() {
         "True True"
     );
     let cases = r["cases"].as_array().unwrap();
-    assert_eq!(cases.len(), 3);
+    assert_eq!(cases.len(), if cfg!(target_os = "macos") { 2 } else { 3 });
     for c in cases {
         assert_eq!(c["run"]["delivery"], "condition_applied");
     }
@@ -460,7 +463,10 @@ fn process_conditions_are_not_claimed_as_hook_hits() {
         "False True"
     );
     assert_eq!(
-        cases[2]["run"]["stdout"].as_str().unwrap().trim(),
+        cases.last().unwrap()["run"]["stdout"]
+            .as_str()
+            .unwrap()
+            .trim(),
         "True False"
     );
     assert!(!r.to_string().contains("sample-value"));
@@ -632,6 +638,8 @@ fn mcp_startup_and_execution_are_scoped_to_saved_session() {
             .unwrap();
         let mut stdin = child.stdin.take().unwrap();
         for m in [
+            json!({"method":false,"id":98}),
+            json!({"id":99}),
             json!({"method":"initialize","params":{"protocolVersion":"2025-11-25"},"id":1}),
             json!({"method":"notifications/initialized"}),
             json!({"method":"tools/list","id":2}),
@@ -651,7 +659,10 @@ fn mcp_startup_and_execution_are_scoped_to_saved_session() {
             .lines()
             .map(|l| serde_json::from_str(l).unwrap())
             .collect();
-        assert_eq!(replies.len(), 5);
+        assert_eq!(replies.len(), 7);
+        assert_eq!(replies[0]["error"]["code"], -32600);
+        assert_eq!(replies[1]["error"]["code"], -32600);
+        let replies = &replies[2..];
         assert_eq!(replies[0]["result"]["protocolVersion"], "2025-11-25");
         assert_eq!(
             replies[1]["result"]["tools"].as_array().unwrap().len(),
@@ -676,4 +687,76 @@ fn symlinked_inputs_and_report_directory_cannot_redirect_writes() {
     symlink(outside.path(), other.path().join(".fail-anything")).unwrap();
     assert!(test(other.path(), &[], 2)["error"].is_string());
     assert_eq!(fs::read_dir(outside.path()).unwrap().count(), 0);
+}
+
+#[test]
+fn allowlist_and_keyed_fingerprints_survive_verify_without_leaking_keys() {
+    let tmp = app(
+        "from pathlib import Path\nassert not Path('token.txt').exists()\nassert not Path('.fail-anything').exists()\ntry: open('data.txt')\nexcept FileNotFoundError: pass",
+    );
+    let dir = tmp.path();
+    fs::write(dir.join("token.txt"), "private-fixture").unwrap();
+    let opts = [
+        "--include",
+        "app.py",
+        "--include",
+        "data.txt",
+        "--fault",
+        "missing",
+        "--env",
+        "FA_TEST_KEY",
+    ];
+    let result = test(dir, &opts, 0);
+    assert_eq!(result["schema"], 3);
+    assert!(result["baseline"].get("environment_sha256").is_none());
+    let tag = result["baseline"]["environment_hmac_sha256"]
+        .as_str()
+        .unwrap();
+    assert_eq!(tag.len(), 64);
+    assert!(!result.to_string().contains("sample-value"));
+    assert!(!result.to_string().contains("private-fixture"));
+    let key = dir.join(".fail-anything/environment.key");
+    let bytes = fs::read(&key).unwrap();
+    let hex = bytes.iter().map(|b| format!("{b:02x}")).collect::<String>();
+    assert!(!result.to_string().contains(&hex));
+    assert_eq!(json_run(dir, &["verify"], 0)["baseline_matches"], true);
+    fs::remove_file(key).unwrap();
+    let drift = json_run(dir, &["verify"], 3);
+    assert_eq!(drift["baseline_matches"], false);
+    assert_ne!(drift["baseline"]["environment_hmac_sha256"], tag);
+    assert_eq!(drift["cases"][0]["verdict"], "inconclusive");
+    assert!(test(dir, &["--include", "../unsafe"], 2)["error"].is_string());
+}
+
+#[test]
+fn legacy_environment_evidence_is_neither_redisplayed_nor_trusted() {
+    let tmp = app("try: open('data.txt')\nexcept FileNotFoundError: pass");
+    let dir = tmp.path();
+    let mut old = test(dir, &["--fault", "missing"], 0);
+    old["schema"] = json!(2);
+    old["baseline"]
+        .as_object_mut()
+        .unwrap()
+        .remove("environment_hmac_sha256");
+    old["baseline"]["environment_sha256"] = json!("legacy-test-value");
+    fs::write(dir.join(".fail-anything/report.json"), old.to_string()).unwrap();
+    assert!(
+        !json_run(dir, &["report"], 0)
+            .to_string()
+            .contains("legacy-test-value")
+    );
+    assert_eq!(json_run(dir, &["verify"], 3)["baseline_matches"], false);
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn macos_rejects_unenforced_memory_condition() {
+    let tmp = app("pass");
+    let r = test(tmp.path(), &["--memory-mb", "64"], 2);
+    assert!(
+        r["error"]
+            .as_str()
+            .unwrap()
+            .contains("unavailable on macOS")
+    );
 }

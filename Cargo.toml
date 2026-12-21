@@ -1,6 +1,6 @@
 [package]
 name = "fail-anything"
-version = "0.3.0"
+version = "0.5.0"
 edition = "2024"
 rust-version = "1.89"
 description = "Run a command under observed faults and replay the evidence"
@@ -9,12 +9,21 @@ readme = "README.md"
 keywords = ["fault-injection", "resilience", "testing", "chaos", "cli"]
 categories = ["command-line-utilities", "development-tools::testing"]
 repository = "https://github.com/JrrrGent/fail-anything"
-include = ["src/**", "adapters/*.py", "skills/**", "examples/*/*.py", "examples/*/*.json", "README.md", "LICENSE", "NOTICE", "Cargo.lock", "docs/**", "tests/**", "benchmarks/**"]
+include = [
+    "src/**", "adapters/*.py", "adapters/*.cjs", "skills/**",
+    "examples/*/*.js", "examples/*/*.ts", "examples/*/*.py", "examples/*/*.json",
+    "examples/checkout/cache/product.json", "examples/checkout/fail-anything.toml",
+    "README.md", "LICENSE", "NOTICE", "Cargo.lock", "docs/**", "tests/**",
+    "benchmarks/*.py", "benchmarks/windows-*.json",
+    "benchmarks/fixtures/*.ts", "benchmarks/fixtures/*.mts",
+]
 
 [dependencies]
 anyhow = "1"
 clap = { version = "4.5", features = ["derive"] }
 console = { version = "0.16", default-features = false, features = ["std"] }
+getrandom = "0.4"
+hmac = "0.12"
 shlex = "1.3"
 jsonschema = { version = "0.66.1", default-features = false, features = ["arbitrary-precision"] }
 serde = { version = "1", features = ["derive"] }
@@ -22,12 +31,14 @@ serde_json = { version = "1", features = ["arbitrary_precision"] }
 sha2 = "0.10"
 tempfile = "3"
 walkdir = "2"
+rusqlite = { version = "0.37", features = ["bundled", "hooks"] }
+toml = { version = "0.9", default-features = false, features = ["parse", "serde", "std"] }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Foundation","Win32_System_JobObjects","Win32_System_Threading","Win32_Security","Win32_System_Diagnostics_ToolHelp"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation","Win32_System_JobObjects","Win32_System_Threading","Win32_Security","Win32_Security_Isolation","Win32_Security_Authorization","Win32_Storage_FileSystem","Win32_System_Diagnostics_ToolHelp"] }
 
 [profile.release]
 strip = true

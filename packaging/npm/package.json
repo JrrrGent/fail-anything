@@ -5,8 +5,8 @@
   "repository": "https://github.com/JrrrGent/fail-anything.git",
   "publishConfig": { "registry": "https://npm.pkg.github.com" },
   "bin": { "fail-anything": "cli.cjs" },
-  "os": ["win32", "linux"],
-  "cpu": ["x64"],
+  "os": ["win32", "linux", "darwin"],
+  "cpu": ["x64", "arm64"],
   "engines": { "node": ">=18" },
   "files": ["cli.cjs", "bin/", "NOTICE", "THIRD_PARTY_LICENSES.txt", "examples/", "skills/", "docs/", "benchmarks/"]
 }
