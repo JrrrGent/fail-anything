@@ -188,7 +188,7 @@ jobs:
 
           [Installation guide]($base/install.md) · [Measured results]($base/benchmarks.md)
           EOF
-          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Fail Anything $GITHUB_REF_NAME" --generate-notes --notes-file notes.md "${files[@]}"
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Fail Anything $GITHUB_REF_NAME" --generate-notes --notes-file notes.md "${files[@]}" SHA256SUMS
       - name: Publish the same npm bundle to GitHub Packages
         env:
           NODE_AUTH_TOKEN: ${{ github.token }}
