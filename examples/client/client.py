@@ -1,7 +1,16 @@
 """Exercise an HTTP client without any external service."""
 import http.client
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from socketserver import TCPServer
 from threading import Thread
+
+
+class LoopbackServer(HTTPServer):
+    def server_bind(self):
+        # HTTPServer normally resolves a fully qualified hostname here. This
+        # numeric loopback fixture must work without a DNS resolver.
+        TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
 
 
 class Inventory(BaseHTTPRequestHandler):
@@ -14,7 +23,7 @@ class Inventory(BaseHTTPRequestHandler):
         pass
 
 
-with HTTPServer(("127.0.0.1", 0), Inventory) as server:
+with LoopbackServer(("127.0.0.1", 0), Inventory) as server:
     # A reset can happen before the server sees any request. Always stop its
     # polling loop before closing the socket, including on this early path.
     worker = Thread(target=server.serve_forever, kwargs={"poll_interval": 0.02})
